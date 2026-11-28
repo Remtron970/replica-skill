@@ -6,8 +6,8 @@
 > `integration_tokens`, `sync_runs`, `day_types`, `schedule_blocks`,
 > `schedule_exceptions`, `assignments`, `emails`, `health_daily`, `weight_entries`,
 > `health_ingest_tokens`, `news_regions`, `news_articles`, `events`, `tasks`, `habits`, `habit_logs`,
-> `goals`, `goal_entries` (and `profiles.schedule_settings`, `profiles.email_settings`,
-> `profiles.health_settings`, `profiles.news_settings`, `profiles.calendar_settings`). The rest of this document is the plan for
+> `goals`, `goal_entries`, `ai_usage` (and `profiles.schedule_settings`, `profiles.email_settings`,
+> `profiles.health_settings`, `profiles.news_settings`, `profiles.calendar_settings`, `profiles.ai_settings`). The rest of this document is the plan for
 > later phases.
 >
 > **Sync model** (all synced tables): `id` is created on the device so records
@@ -104,6 +104,8 @@ unweighted = Σ(points×credits)/Σcredits; weighted adds `weight_bonus`
 | `goal_entries` (built) | user_id, goal_id, day, amount, note — progress history for charts |
 
 ## Automation & AI
+> Built in Phase 10: `ai_usage` (user_id, day, requests — daily cap via `ai_count_request()`, server only). Conversations are **not** stored on the server (device only); `ai_messages` below was the earlier plan.
+
 | Table | Key columns |
 |---|---|
 | `briefings` | user_id, kind (`daily/weekly`), for_date, content jsonb (sections + "unavailable" list), summary_md, generated_at, model |

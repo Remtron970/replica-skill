@@ -93,6 +93,7 @@ async function cloudChecks() {
   const tables = {};
   const integrations = [];
   const healthKeys = [];
+  const aiCalls = [];
   let tick = 0;
   let row = {
     id: USER.id,
@@ -146,6 +147,21 @@ async function cloudChecks() {
     }
     if (u.pathname === "/functions/v1/google-auth" && body?.service === "calendar") return json(200, { url: `http://localhost:${CLOUD_PORT}/#/calendar?gcal=connected` });
     if (u.pathname === "/functions/v1/calendar-sync") return json(200, { ok: true, calendars: 1, upserted: 1, removed: 0 });
+    if (u.pathname === "/functions/v1/ai-chat") {
+      aiCalls.push(body);
+      const nd = (events) => route.fulfill({ status: 200, contentType: "application/x-ndjson", headers: { "access-control-allow-origin": "*" }, body: events.map((e) => JSON.stringify(e)).join("\n") + "\n" });
+      const last = body.messages.at(-1);
+      const result = Array.isArray(last.content) ? last.content.find((b) => b.type === "tool_result") : null;
+      if (!result) {
+        const content = [{ type: "thinking", thinking: "", signature: "sig-1" }, { type: "text", text: "Let me check your email." }, { type: "tool_use", id: "toolu_1", name: "get_email_summaries", input: { days: 2, category: "all" } }];
+        return nd([{ t: "text", d: "Let me check your email." }, { t: "tool", name: "get_email_summaries" }, { t: "done", content, stop_reason: "tool_use", model: "claude-opus-5-5" }]);
+      }
+      if (result.is_error) return nd([{ t: "text", d: `I can't look that up: ${result.content}` }, { t: "done", content: [{ type: "text", text: `I can't look that up: ${result.content}` }], stop_reason: "end_turn", model: "claude-opus-5-5" }]);
+      const found = JSON.parse(result.content);
+      const important = Array.isArray(found) ? found.filter((e) => e.category === "important") : [];
+      const text = important.length ? `You have **${important.length} important email**:\n\n- **${important[0].subject}** from ${important[0].from}: ${important[0].summary}` : "No important emails.";
+      return nd([{ t: "text", d: text }, { t: "done", content: [{ type: "text", text }], stop_reason: "end_turn", model: "claude-opus-5-5" }]);
+    }
     if (u.pathname === "/functions/v1/news-refresh") return json(200, { ok: true, results: [{ region: "world", status: "refreshed", saved: 3, problems: [] }] });
     if (u.pathname === "/rest/v1/news_articles") return json(200, NEWS_ROWS(Date.now()));
     if (u.pathname === "/rest/v1/news_regions") return json(200, [{ region_key: "world", label: "World", last_refreshed_at: new Date().toISOString(), last_error: "NPR: HTTP 503" }]);
@@ -339,6 +355,32 @@ async function cloudChecks() {
   const gd = await c.getByRole("dialog").innerText();
   ok(gd.includes("Life Tracker can only read it") && !gd.includes("Save"), "Calendar: Google events open read-only with a link to Google Calendar");
   await c.keyboard.press("Escape");
+
+  // AI, signed in: the app runs the tool on the device and sends the result back.
+  await c.goto(`${CURL}#/ai`);
+  await settle(c, 1000);
+  await c.getByRole("button", { name: "Summarize my emails from yesterday." }).click();
+  await c.getByText(/You have 1 important email/).waitFor({ timeout: 8000 }).catch(() => {});
+  const aiText = await c.locator("main").innerText();
+  ok(aiText.includes("Field trip form") && aiText.includes("You have 1 important email"), "AI: answers from the user's own email summaries, looked up on the device");
+  ok(aiCalls.length === 2 && aiCalls[0].messages[0].content[0].text.startsWith("<app_context>"), "AI: each question carries the app context (date, sections, statuses)");
+  ok(aiCalls[0].sections.includes("email") && !aiCalls[0].sections.includes("health"), "AI: health is off by default; allowed sections are sent");
+  ok(JSON.stringify(aiCalls[1].messages[1]).includes("sig-1") && aiCalls[1].messages[2].content[0].tool_use_id === "toolu_1", "AI: the previous turn is sent back unchanged with the tool result");
+  ok(!JSON.stringify(aiCalls[1].messages[2]).includes("snippet"), "AI: email tool sends summaries, not email text");
+  const av = await axe(c);
+  ok(av.length === 0, `AI page passes axe${av.length ? ": " + av.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
+  if (av.length) for (const x of av) for (const n of x.nodes.slice(0, 3)) console.log(`      ${x.id}: ${n.target.join(" ")} — ${n.failureSummary?.split("\n")[1]?.trim()}`);
+  if (SHOTS) await c.screenshot({ path: `${SHOTS}/phone-ai-cloud.png`, fullPage: true });
+  await c.getByRole("button", { name: "AI access" }).click();
+  await c.getByRole("dialog").getByRole("switch", { name: "Email summaries" }).click();
+  await c.keyboard.press("Escape");
+  await c.getByLabel("Message Life Tracker AI").fill("Any emails?");
+  await c.getByRole("button", { name: "Send" }).click();
+  await settle(c, 1500);
+  const q2 = aiCalls.at(-2); // the request carrying the new question (the last one carries the tool result)
+  ok(!q2.sections.includes("email") && JSON.stringify(q2.messages.at(-1)).includes("Email summaries: TURNED OFF"), "AI: turning a section off removes it immediately and tells the AI");
+  ok((await c.locator("main").innerText()).includes("Email summaries is turned off for the AI in AI settings"), "AI: a lookup in a turned-off section is refused on the device");
+  ok(JSON.parse(await c.evaluate(() => localStorage.getItem("lt.ai.history"))).length >= 4, "AI: the conversation is kept on this device");
 
   // News, signed in: refresh is requested, stories grouped and labeled, every card links out.
   await c.goto(`${CURL}#/news`);
@@ -953,6 +995,24 @@ try {
     const home = await m.locator("main").innerText();
     ok(/Tasks done\s*1\s[\s\S]{0,6}of 2/.test(home), "Home: tasks done today (1 of 2)");
     ok(home.includes("Call coach"), "Home: open tasks in the briefing");
+    await ctx.close();
+  }
+
+  console.log("\nAI (no cloud): explains what it needs; access settings");
+  {
+    const ctx = await browser.newContext({ ...devices["iPhone 15"] });
+    const m = await ctx.newPage();
+    watch(m, "ai");
+    await m.goto(`${URL}#/ai`);
+    await settle(m);
+    ok(await m.getByText("Set up Life Tracker AI").isVisible() && (await m.getByRole("button", { name: "Set up cloud sync to use the AI" }).isVisible()), "explains the AI needs cloud sync and sign-in");
+    await m.getByRole("button", { name: "AI access" }).click();
+    const d = m.getByRole("dialog");
+    ok((await d.getByRole("switch", { name: "Health & activity" }).getAttribute("aria-checked")) === "false" && (await d.getByRole("switch", { name: "Grades & GPA" }).getAttribute("aria-checked")) === "true", "AI access: health off by default, others on");
+    await d.getByRole("switch", { name: "Health & activity" }).click();
+    ok((await d.getByRole("switch", { name: "Health & activity" }).getAttribute("aria-checked")) === "true", "AI access: switches work");
+    const va = await axe(m);
+    ok(va.length === 0, `AI access sheet passes axe${va.length ? ": " + va.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
     await ctx.close();
   }
 

@@ -1,3 +1,4 @@
+import { AI_SECTIONS, type AiSection } from "../../../../supabase/functions/_shared/ai/tools.ts";
 import { DEFAULT_PINS, PINNABLE, type SectionId } from "../app/sections";
 import { DEFAULT_SCHEDULE_SETTINGS, normalizeScheduleSettings, type ScheduleSettings } from "../features/schedule/blockSchedule";
 
@@ -118,6 +119,16 @@ export function normalizeCalendarSettings(raw: unknown): CalendarSettings {
   };
 }
 
+/** What Life Tracker AI may look at (synced). Health is off until the user turns it on. */
+export interface AiSettings {
+  sections: Record<AiSection, boolean>;
+}
+export const DEFAULT_AI_SETTINGS: AiSettings = { sections: Object.fromEntries(AI_SECTIONS.map((s) => [s, s !== "health"])) as Record<AiSection, boolean> };
+export function normalizeAiSettings(raw: unknown): AiSettings {
+  const r = ((raw && typeof raw === "object" ? (raw as { sections?: unknown }).sections : null) ?? {}) as Record<string, unknown>;
+  return { sections: Object.fromEntries(AI_SECTIONS.map((s) => [s, typeof r[s] === "boolean" ? (r[s] as boolean) : DEFAULT_AI_SETTINGS.sections[s]])) as Record<AiSection, boolean> };
+}
+
 export interface Prefs {
   name: string;
   theme: ThemePref;
@@ -130,6 +141,7 @@ export interface Prefs {
   health: HealthSettings;
   news: NewsSettings;
   calendar: CalendarSettings;
+  ai: AiSettings;
   /** ms since epoch of the last change on any device; 0 = never changed. */
   updatedAt: number;
 }
@@ -142,7 +154,7 @@ export const DASHBOARD_SECTIONS: { id: DashboardSectionId; label: string }[] = [
   { id: "important", label: "Important" },
 ];
 export const DEFAULT_DASHBOARD: DashboardItem[] = DASHBOARD_SECTIONS.map((s) => ({ id: s.id, visible: true }));
-export const DEFAULT_PREFS: Prefs = { name: "", theme: "system", pins: DEFAULT_PINS, dashboard: DEFAULT_DASHBOARD, demo: false, academic: DEFAULT_ACADEMIC, schedule: DEFAULT_SCHEDULE_SETTINGS, email: DEFAULT_EMAIL_SETTINGS, health: DEFAULT_HEALTH_SETTINGS, news: DEFAULT_NEWS_SETTINGS, calendar: DEFAULT_CALENDAR_SETTINGS, updatedAt: 0 };
+export const DEFAULT_PREFS: Prefs = { name: "", theme: "system", pins: DEFAULT_PINS, dashboard: DEFAULT_DASHBOARD, demo: false, academic: DEFAULT_ACADEMIC, schedule: DEFAULT_SCHEDULE_SETTINGS, email: DEFAULT_EMAIL_SETTINGS, health: DEFAULT_HEALTH_SETTINGS, news: DEFAULT_NEWS_SETTINGS, calendar: DEFAULT_CALENDAR_SETTINGS, ai: DEFAULT_AI_SETTINGS, updatedAt: 0 };
 
 /** Keep known sections in the saved order, drop junk/duplicates, append any new sections. */
 export function normalizeDashboard(raw: unknown): DashboardItem[] {
@@ -181,6 +193,7 @@ export function parsePrefs(json: string | null): Prefs {
       health: normalizeHealthSettings(raw.health),
       news: normalizeNewsSettings(raw.news),
       calendar: normalizeCalendarSettings(raw.calendar),
+      ai: normalizeAiSettings(raw.ai),
       updatedAt: typeof raw.updatedAt === "number" && raw.updatedAt > 0 ? raw.updatedAt : 0,
     };
   } catch {
@@ -203,6 +216,7 @@ export interface ProfileRow {
   health_settings?: unknown;
   news_settings?: unknown;
   calendar_settings?: unknown;
+  ai_settings?: unknown;
   prefs_updated_at: string;
 }
 
@@ -220,6 +234,7 @@ export function rowToPrefs(row: ProfileRow): Prefs {
     health: normalizeHealthSettings(row.health_settings),
     news: normalizeNewsSettings(row.news_settings),
     calendar: normalizeCalendarSettings(row.calendar_settings),
+    ai: normalizeAiSettings(row.ai_settings),
     updatedAt: Number.isFinite(t) && t > 0 ? t : 0,
   };
 }
@@ -238,6 +253,7 @@ export function prefsToRow(p: Prefs, timezone: string): Omit<ProfileRow, "id"> {
     health_settings: p.health,
     news_settings: p.news,
     calendar_settings: p.calendar,
+    ai_settings: p.ai,
     prefs_updated_at: new Date(p.updatedAt || 0).toISOString(),
   };
 }

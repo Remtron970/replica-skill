@@ -23,6 +23,7 @@ const AssignmentsPage = lazy(() => import("./features/assignments/AssignmentsPag
 const EmailPage = lazy(() => import("./features/email/EmailPage").then((m) => ({ default: m.EmailPage })));
 const CalendarPage = lazy(() => import("./features/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 const ProductivityPage = lazy(() => import("./features/productivity/ProductivityPage").then((m) => ({ default: m.ProductivityPage })));
+const AiPage = lazy(() => import("./features/ai/AiPage").then((m) => ({ default: m.AiPage })));
 const NewsPage = lazy(() => import("./features/news/NewsPage").then((m) => ({ default: m.NewsPage })));
 const HealthPage = lazy(() => import("./features/health/HealthPage").then((m) => ({ default: m.HealthPage })));
 const ImportPage = lazy(() => import("./features/academics/ImportPage").then((m) => ({ default: m.ImportPage })));
@@ -67,6 +68,7 @@ const routes: RouteObject[] = [
       { path: "news", element: page(<NewsPage />) },
       { path: "calendar", element: page(<CalendarPage />) },
       { path: "productivity", element: page(<ProductivityPage />) },
+      { path: "ai", element: page(<AiPage />) },
       {
         path: "design",
         element: (
@@ -75,7 +77,7 @@ const routes: RouteObject[] = [
           </Suspense>
         ),
       },
-      ...SECTIONS.filter((s) => !["home", "settings", "academics", "schedule", "assignments", "email", "health", "news", "calendar", "productivity"].includes(s.id)).map((s) => ({
+      ...SECTIONS.filter((s) => !["home", "settings", "academics", "schedule", "assignments", "email", "health", "news", "calendar", "productivity", "ai"].includes(s.id)).map((s) => ({
         path: s.path.slice(1),
         element: <SectionPage section={s} />,
       })),

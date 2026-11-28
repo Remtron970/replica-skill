@@ -32,7 +32,7 @@ interface Row {
 }
 const fromRow = (r: Row): Article => ({ id: r.id, regionKey: r.region_key, provider: r.provider, category: r.category, title: r.title, summary: r.summary, sourceName: r.source_name, url: r.url, imageUrl: r.image_url, publishedAt: r.published_at, isLive: r.is_live });
 
-function readCache(): { articles: Article[]; regions: RegionStatus[]; checkedAt: number } {
+export function readCache(): { articles: Article[]; regions: RegionStatus[]; checkedAt: number } {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE) || "null");
     if (c && Array.isArray(c.articles)) return c;

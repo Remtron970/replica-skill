@@ -52,9 +52,10 @@ export default defineConfig(({ mode }) => ({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     // Server-function code under supabase/functions imports packages by bare name (Deno import map).
-    alias: {
-      "zod/v4": new URL("./node_modules/zod/v4/index.js", import.meta.url).pathname,
-      "@anthropic-ai/sdk/helpers/zod": new URL("./node_modules/@anthropic-ai/sdk/helpers/zod.mjs", import.meta.url).pathname,
-    },
+    alias: [
+      { find: "zod/v4", replacement: new URL("./node_modules/zod/v4/index.js", import.meta.url).pathname },
+      { find: "@anthropic-ai/sdk/helpers/zod", replacement: new URL("./node_modules/@anthropic-ai/sdk/helpers/zod.mjs", import.meta.url).pathname },
+      { find: /^@anthropic-ai\/sdk$/, replacement: new URL("./node_modules/@anthropic-ai/sdk/index.mjs", import.meta.url).pathname },
+    ],
   },
 }));

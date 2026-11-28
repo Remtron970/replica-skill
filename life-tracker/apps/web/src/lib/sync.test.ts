@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ACADEMIC, DEFAULT_DASHBOARD, DEFAULT_PREFS, normalizeAcademic, normalizeDashboard, normalizeHealthSettings, normalizeNewsSettings, parsePrefs, pickWinner, prefsToRow, rowToPrefs, type Prefs } from "./sync";
+import { DEFAULT_ACADEMIC, DEFAULT_DASHBOARD, DEFAULT_PREFS, normalizeAcademic, normalizeDashboard, normalizeAiSettings, normalizeHealthSettings, normalizeNewsSettings, parsePrefs, pickWinner, prefsToRow, rowToPrefs, type Prefs } from "./sync";
 
 describe("parsePrefs", () => {
   it("returns defaults for missing or broken data", () => {
@@ -24,6 +24,7 @@ describe("parsePrefs", () => {
       health: { units: "metric", stepGoal: 10000, trackWeight: true },
       news: { location: { label: "Grand Junction, Colorado", lat: 39.0639, lon: -108.5506, country: "US", regionKey: "us-colorado-grand-junction", query: '"Grand Junction" Colorado', timezone: "America/Denver" }, tempUnit: "c", hidden: ["sports"], muted: ["Example Outlet"] },
       calendar: { weekStartsOn: 1, showClasses: false, showAssignments: true, showTasks: false, view: "week" },
+      ai: { sections: { academics: true, schedule: true, assignments: true, email: false, health: true, news: true, calendar: true, productivity: false } },
       updatedAt: 1_700_000_000_000,
     };
     expect(parsePrefs(JSON.stringify(p))).toEqual(p);
@@ -51,6 +52,16 @@ describe("normalizeNewsSettings", () => {
   it("drops a malformed city, unknown categories and duplicate muted outlets", () => {
     expect(normalizeNewsSettings(undefined)).toEqual({ location: null, tempUnit: "f", hidden: [], muted: [] });
     expect(normalizeNewsSettings({ location: { label: "X", lat: 200, lon: 0, regionKey: "x-y", query: "x" }, hidden: ["sports", "gossip", "sports"], muted: ["A", " A ", "", 3] })).toEqual({ location: null, tempUnit: "f", hidden: ["sports"], muted: ["A"] });
+  });
+});
+
+describe("normalizeAiSettings", () => {
+  it("health is off by default; unknown sections and bad values are ignored", () => {
+    const d = normalizeAiSettings(undefined);
+    expect(d.sections.health).toBe(false);
+    expect(Object.values(d.sections).filter(Boolean)).toHaveLength(7);
+    expect(normalizeAiSettings({ sections: { health: true, email: "no", hacking: true } }).sections).toMatchObject({ health: true, email: true });
+    expect(normalizeAiSettings({ sections: { health: true, hacking: true } }).sections).not.toHaveProperty("hacking");
   });
 });
 

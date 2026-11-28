@@ -375,3 +375,46 @@ Your city: Grand Junction, Colorado (you pick it once in the app; it isn't hard-
   docs/SETUP_CALENDAR.md).
 
 **Next step:** Phase 10 — AI assistant.
+
+## Phase 10 — AI assistant (2026-11-30)
+
+**Completed**
+- Life Tracker AI chat: streamed answers, starter questions (the 10 from the
+  brief), simple formatting, Stop, "Try again" after errors, New chat.
+- Cross-section answers through 9 read-only tools (grades, schedule,
+  assignments, email summaries, health, news, weather, calendar, tasks/habits/
+  goals) that run on the device against your own data; Claude combines them
+  (e.g. "What should I prioritize today?").
+- Each question tells the AI today's date and each section's status, so it says
+  when something isn't connected or is turned off; the prompt forbids inventing
+  data and treats email/news text as untrusted.
+- AI access: a switch per section (health off by default; email = summaries
+  only; weight only if tracked). Changes apply to the next question.
+- Server `ai-chat` function: sign-in required, key stays on the server, daily
+  request limit (`AI_DAILY_LIMIT`, default 150), `claude-opus-5-5` at medium
+  effort, refusal fallbacks, prompt caching, plain-language errors.
+- Conversations are stored on this device only.
+
+**Verified**
+- Unit: 304 tests (tool definitions and input checks, request building, stream
+  relay with a fake Claude stream and typed API errors, the on-device tools on
+  sample data, permission enforcement, the lookup loop incl. refusals, cut-off
+  tool input and the 8-round cap, stream parsing).
+- Database: daily limit counts and stops; users can see but not reset it.
+- End-to-end: 222 checks incl. asking "Summarize my emails from yesterday"
+  against a simulated AI server (tool run on the device, result sent back with
+  the previous turn unchanged), turning email off mid-conversation, and the
+  signed-out setup screen. Accessibility scans pass.
+
+**Fixed along the way**
+- A crash when sending a question in newer Chrome (scrolling code returned a
+  value React treated as cleanup).
+- Fallbacks would have broken requests if `AI_MODEL` were set to Haiku.
+
+**Not verified yet (needs your setup)**
+- Real answers from Claude: needs `ANTHROPIC_API_KEY` and `supabase functions
+  deploy ai-chat` (docs/SETUP_AI.md). Answer quality on your real data can only
+  be judged then.
+
+**Next step:** Phase 11 — Smart automation (briefings, weekly recap,
+notifications).
