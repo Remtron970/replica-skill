@@ -17,6 +17,10 @@ export function fakeDb(extra: Record<string, Record<string, unknown>[]> = {}) {
       eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
       in: (k: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[k])), q),
       lt: (k: string, v: string) => (filters.push((r) => String(r[k]) < v), q),
+      lte: (k: string, v: string) => (filters.push((r) => r[k] != null && String(r[k]) <= v), q),
+      gt: (k: string, v: string) => (filters.push((r) => r[k] != null && String(r[k]) > v), q),
+      is: (k: string, v: null) => (filters.push((r) => (r[k] ?? null) === v), q),
+      limit: () => q,
       delete: () => ((pendingDelete = true), q),
       single: async () => ({ data: apply()[0] ?? null, error: apply()[0] ? null : { message: "none" } }),
       insert: (row: Record<string, unknown>) => {

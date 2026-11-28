@@ -23,6 +23,8 @@ const AssignmentsPage = lazy(() => import("./features/assignments/AssignmentsPag
 const EmailPage = lazy(() => import("./features/email/EmailPage").then((m) => ({ default: m.EmailPage })));
 const CalendarPage = lazy(() => import("./features/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 const ProductivityPage = lazy(() => import("./features/productivity/ProductivityPage").then((m) => ({ default: m.ProductivityPage })));
+const NotificationsPage = lazy(() => import("./features/notify/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
+const BriefingPage = lazy(() => import("./features/briefing/BriefingPage").then((m) => ({ default: m.BriefingPage })));
 const AiPage = lazy(() => import("./features/ai/AiPage").then((m) => ({ default: m.AiPage })));
 const NewsPage = lazy(() => import("./features/news/NewsPage").then((m) => ({ default: m.NewsPage })));
 const HealthPage = lazy(() => import("./features/health/HealthPage").then((m) => ({ default: m.HealthPage })));
@@ -69,6 +71,8 @@ const routes: RouteObject[] = [
       { path: "calendar", element: page(<CalendarPage />) },
       { path: "productivity", element: page(<ProductivityPage />) },
       { path: "ai", element: page(<AiPage />) },
+      { path: "notifications", element: page(<NotificationsPage />) },
+      { path: "briefing", element: page(<BriefingPage />) },
       {
         path: "design",
         element: (

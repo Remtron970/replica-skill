@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
+  Bell,
   ArrowRight,
   BookOpenCheck,
   CalendarClock,
@@ -16,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { SECTION_BY_ID, type SectionId } from "../../app/sections";
 import { InstallCard } from "../../components/InstallCard";
 import {
@@ -38,94 +39,24 @@ import { usePrefs } from "../../lib/prefs";
 import { scheduleStatus } from "../../lib/schedule";
 import type { DashboardSectionId } from "../../lib/sync";
 import { formatClock, formatLongDate, greetingFor, useNow } from "../../lib/time";
-import { useAcademics } from "../academics/useAcademics";
 import { DayTimeline } from "../schedule/Timeline";
-import { useSchedule } from "../schedule/useSchedule";
-import { store } from "../../lib/store/schema";
-import { useCollection } from "../../lib/store/StoreProvider";
 import { CustomizeDashboard } from "./CustomizeDashboard";
-import { localDate } from "../academics/grades";
-import { mergeDays, summarize, thisWeek } from "../health/stats";
-import type { HealthDay } from "../health/types";
-import { feed, groupStories } from "../news/newsLogic";
-import { occurrences } from "../calendar/recurrence";
-import { useNews, useWeather } from "../news/useNews";
-import { describeCode } from "../news/weather";
+import { useHomeData } from "./useHomeData";
+import { useCenter } from "../notify/center";
+import { BriefingView } from "../briefing/BriefingView";
 import {
   buildBriefing,
   computeStats,
-  demoData,
   importantItems,
-  liveData,
   type HomeData,
   type ImportantKind,
 } from "./homeData";
 
-function stepsFor(rows: HealthDay[], now: Date) {
-  const merged = mergeDays(rows);
-  return { today: merged.get(localDate(now))?.steps ?? null, week: summarize(thisWeek(merged, now), "steps").total, hasData: merged.size > 0 };
-}
-
 export function HomePage() {
   const { prefs, update } = usePrefs();
   const now = useNow(15_000); // data refresh; the clock and countdowns tick on their own
-  const academics = useAcademics();
-  const schedule = useSchedule();
-  const assignments = useCollection(store.assignments);
-  const emails = useCollection(store.emails);
-  const healthRows = useCollection(store.health);
-  const calEvents = useCollection(store.events);
-  const taskRows = useCollection(store.tasks);
-  const habitRows = useCollection(store.habits);
-  const upcoming = useMemo(() => {
-    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const to = new Date(from.getTime() + 8 * 86_400_000);
-    return calEvents.flatMap((e) => occurrences(e, from, to)).map((o) => ({ id: o.key, title: o.event.title, startsAt: o.start, location: o.event.location ?? undefined })).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
-  }, [calEvents, now]);
-  const taskSummary = useMemo(() => {
-    const today = localDate(now);
-    const dueToday = taskRows.filter((t) => t.dueOn === today);
-    return { done: dueToday.filter((t) => t.doneAt).length, total: dueToday.length, today: dueToday.filter((t) => !t.doneAt).map((t) => t.title), overdue: taskRows.filter((t) => !t.doneAt && t.dueOn && t.dueOn < today).map((t) => t.title) };
-  }, [taskRows, now]);
-  const newsFeed = useNews({ autoRefresh: false });
-  const wx = useWeather();
-  const newsItems = useMemo(
-    () =>
-      feed(groupStories(newsFeed.articles, now), { category: "top", hidden: prefs.news.hidden, muted: prefs.news.muted })
-        .slice(0, 8)
-        .map((s) => ({ id: s.lead.id, headline: s.lead.title, source: s.sources.length > 1 ? `${s.lead.sourceName} +${s.sources.length - 1}` : s.lead.sourceName, at: new Date(s.lead.publishedAt), breaking: s.breaking })),
-    [newsFeed.articles, now, prefs.news.hidden, prefs.news.muted],
-  );
-  const homeWeather = useMemo(() => {
-    if (!wx.place || !wx.weather) return undefined;
-    const today = wx.weather.days[0];
-    return { place: wx.place.label.split(",")[0], temp: wx.weather.current.temp, label: describeCode(wx.weather.current.code).label, hi: today?.hi ?? null, lo: today?.lo ?? null, alerts: (wx.alerts ?? []).map((a) => ({ id: a.id, event: a.event, area: a.area, isWarning: a.isWarning, ends: a.ends })) };
-  }, [wx.place, wx.weather, wx.alerts]);
-  const data = useMemo(
-    () =>
-      prefs.demo
-        ? demoData(now)
-        : liveData(
-            {
-              summaries: academics.summaries,
-              items: academics.items,
-              gpa: academics.gpa.unweighted,
-              average: academics.average,
-              schedule: { forDay: schedule.forDay, labelFor: schedule.labelFor, isSetUp: schedule.isSetUp },
-              assignments,
-              courseNames: new Map(academics.allCourses.map((c) => [c.id, c.name])),
-              emails,
-              steps: stepsFor(healthRows, now),
-              news: newsItems,
-              events: upcoming,
-              tasks: taskSummary,
-              hasProductivity: taskRows.length > 0 || habitRows.length > 0,
-              weather: homeWeather,
-            },
-            now,
-          ),
-    [prefs.demo, now, academics, schedule, assignments, emails, healthRows, newsItems, homeWeather, upcoming, taskSummary, taskRows.length, habitRows.length],
-  );
+  const home = useHomeData();
+  const data = useMemo(() => home.at(now), [home, now]);
   const [customizing, setCustomizing] = useState(false);
 
   const sections: Record<DashboardSectionId, ReactNode> = {
@@ -167,6 +98,24 @@ export function HomePage() {
 
 // ---------------------------------------------------------------------------
 
+function HeroBell() {
+  const { unread } = useCenter();
+  return (
+    <Link
+      to="/notifications"
+      aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+      className="absolute top-3 right-3 grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white"
+    >
+      <Bell size={19} aria-hidden />
+      {unread > 0 && (
+        <span className="absolute -top-0.5 -right-0.5 min-w-[18px] rounded-full bg-white px-1 text-center text-[11px] leading-[18px] font-bold text-brand-ink" aria-hidden>
+          {unread > 9 ? "9+" : unread}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 function Hero() {
   const now = useNow(1000);
   const { prefs } = usePrefs();
@@ -196,6 +145,7 @@ function Hero() {
           {formatClock(now)}
         </p>
       </div>
+      <HeroBell />
     </section>
   );
 }
@@ -293,7 +243,7 @@ function StatsGrid({ data, now }: { data: HomeData; now: Date }) {
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-[12px] text-muted">Not connected</span>
-                      <Badge>Phase {sec.phase}</Badge>
+                      {!demo && <span className="text-[12px] font-semibold text-brand-ink">Set up →</span>}
                     </div>
                   </>
                 )}
@@ -419,6 +369,7 @@ function ImportantCard({ data, now }: { data: HomeData; now: Date }) {
 
 function BriefingCard({ data, now }: { data: HomeData; now: Date }) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
   const b = buildBriefing(data, now);
   const demo = data.mode === "demo";
   return (
@@ -428,7 +379,6 @@ function BriefingCard({ data, now }: { data: HomeData; now: Date }) {
       icon={Sparkles}
       accent="bg-brand-soft text-brand-ink"
       demo={demo}
-      action={<Badge tone="neutral">Preview</Badge>}
     >
       <p className="text-[15px] leading-relaxed">{b.summary}</p>
       {b.priorities.length > 0 && (
@@ -451,52 +401,11 @@ function BriefingCard({ data, now }: { data: HomeData; now: Date }) {
       </div>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Daily briefing">
-        <div className="space-y-5">
-          {demo && (
-            <p className="text-[13px]">
-              <Badge tone="demo">Demo</Badge> <span className="ml-1 text-muted">Built from sample data.</span>
-            </p>
-          )}
-          <p className="text-[15px] leading-relaxed">{b.summary}</p>
-          {b.priorities.length > 0 && (
-            <section>
-              <h3 className="mb-2 text-[15px] font-semibold">Suggested priorities</h3>
-              <ol className="list-inside list-decimal space-y-1.5 text-[14px]">
-                {b.priorities.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ol>
-            </section>
-          )}
-          {b.sections.map((s) => (
-            <section key={s.title}>
-              <h3 className="mb-2 text-[15px] font-semibold">{s.title}</h3>
-              <ul className="space-y-1.5 text-[14px]">
-                {s.lines.map((l) => (
-                  <li key={l} className="rounded-xl bg-surface-2/60 px-3 py-2">
-                    {l}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-          {b.unavailable.length > 0 && (
-            <section>
-              <h3 className="mb-2 text-[15px] font-semibold">Unavailable data</h3>
-              <p className="mb-2 text-[13.5px] text-muted">These sources aren't connected, so this briefing doesn't include them.</p>
-              <ul className="space-y-1.5 text-[14px]">
-                {b.unavailable.map((u) => (
-                  <li key={u.label} className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-line px-3 py-2">
-                    {u.label}
-                    <Badge>Phase {u.phase}</Badge>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <p className="text-[12.5px] text-muted">
-            This preview is assembled from a template. AI-written briefings with a morning notification arrive in Phase 11.
-          </p>
+        <BriefingView b={b} demo={demo} />
+        <div className="mt-5">
+          <Button variant="secondary" size="sm" onClick={() => navigate("/briefing")}>
+            Open full page & weekly recap <ArrowRight size={15} aria-hidden />
+          </Button>
         </div>
       </Sheet>
     </SectionCard>

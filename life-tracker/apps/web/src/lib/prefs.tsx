@@ -183,6 +183,7 @@ export function clearDeviceData() {
   } catch {
     /* ignore */
   }
+  window.dispatchEvent(new Event("lt:device-cleared"));
 }
 
 export { DEFAULT_PREFS };

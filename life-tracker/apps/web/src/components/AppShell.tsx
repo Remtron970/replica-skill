@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Ellipsis } from "lucide-react";
+import { Bell, Ellipsis } from "lucide-react";
 import { cloneElement, useEffect, useState } from "react";
 import { NavLink, useLocation, useOutlet } from "react-router-dom";
 import { GROUP_ORDER, SECTIONS, SECTION_BY_ID, type Section } from "../app/sections";
@@ -8,7 +8,8 @@ import { usePrefs } from "../lib/prefs";
 import { Logo, Wordmark } from "./Brand";
 import { Sheet } from "./ui";
 import { UpdatePrompt } from "./UpdatePrompt";
-import { AssignmentReminders } from "../features/assignments/Reminders";
+import { NotificationRunner } from "../features/notify/Runner";
+import { useCenter } from "../features/notify/center";
 
 const IS_PREVIEW = import.meta.env.VITE_PREVIEW === "1";
 
@@ -48,7 +49,7 @@ export function AppShell() {
       <TabBar onMore={() => setMoreOpen(true)} moreOpen={moreOpen} />
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
       {!IS_PREVIEW && <UpdatePrompt />}
-      <AssignmentReminders />
+      <NotificationRunner />
     </div>
   );
 }
@@ -75,6 +76,25 @@ function SidebarLink({ section }: { section: Section }) {
           <span className="relative hidden lg:inline">{section.label}</span>
         </>
       )}
+    </NavLink>
+  );
+}
+
+function NotificationsLink() {
+  const { unread } = useCenter();
+  return (
+    <NavLink
+      to="/notifications"
+      aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+      className={({ isActive }) =>
+        `relative flex items-center justify-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium lg:justify-start ${isActive ? "bg-brand-soft text-brand-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`
+      }
+    >
+      <span className="relative">
+        <Bell size={19} strokeWidth={2.1} aria-hidden />
+        {unread > 0 && <span className="absolute -top-1.5 -right-2 min-w-[16px] rounded-full bg-accent-red px-1 text-center text-[10px] leading-4 font-bold text-white" aria-hidden>{unread > 9 ? "9+" : unread}</span>}
+      </span>
+      <span className="hidden lg:inline">Notifications</span>
     </NavLink>
   );
 }
@@ -106,6 +126,7 @@ function Sidebar() {
         ))}
       </nav>
       <div className="border-t border-line pt-3">
+        <NotificationsLink />
         <SidebarLink section={SECTION_BY_ID.settings} />
       </div>
     </aside>
@@ -163,6 +184,12 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title="All sections" mobileOnly>
       <div className="grid grid-cols-3 gap-2">
+        <NavLink to="/notifications" className="flex flex-col items-center gap-2 rounded-2xl bg-surface-2/60 px-2 py-3.5 text-[12.5px] font-semibold active:scale-95">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
+            <Bell size={21} aria-hidden />
+          </span>
+          Notifications
+        </NavLink>
         {rest.map((s, i) => (
           <motion.div key={s.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 * i }}>
             <NavLink

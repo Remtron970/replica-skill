@@ -42,6 +42,8 @@ export default defineConfig(({ mode }) => ({
         // Non-Latin Inter subsets still load on demand; they just aren't pre-downloaded.
         globIgnores: ["**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*", "**/icon-1024.png"],
         navigateFallback: "index.html",
+        // Phone notifications (push + tap to open).
+        importScripts: ["push-sw.js"],
         cleanupOutdatedCaches: true,
       },
       devOptions: { enabled: false },

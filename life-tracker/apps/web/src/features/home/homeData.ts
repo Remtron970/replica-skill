@@ -13,14 +13,15 @@ import type { EmailRecord } from "../email/types";
 
 export type SourceId = "grades" | "school" | "email" | "health" | "news" | "calendar" | "tasks";
 
-export const SOURCES: Record<SourceId, { label: string; phase: number }> = {
-  grades: { label: "Grades", phase: 4 },
-  school: { label: "Class schedule & assignments", phase: 5 },
-  email: { label: "Email", phase: 6 },
-  health: { label: "Health", phase: 7 },
-  news: { label: "News", phase: 8 },
-  calendar: { label: "Calendar", phase: 9 },
-  tasks: { label: "Tasks & habits", phase: 9 },
+/** Each source and where to set it up. */
+export const SOURCES: Record<SourceId, { label: string; to: string }> = {
+  grades: { label: "Grades", to: "/academics" },
+  school: { label: "Class schedule & assignments", to: "/schedule" },
+  email: { label: "Email", to: "/email" },
+  health: { label: "Health", to: "/health" },
+  news: { label: "News", to: "/news" },
+  calendar: { label: "Calendar", to: "/calendar" },
+  tasks: { label: "Tasks & habits", to: "/productivity" },
 };
 
 export interface Course {
@@ -336,7 +337,7 @@ export function importantItems(d: HomeData, now: Date, limit = 6): ImportantItem
 }
 
 // ---------------------------------------------------------------------------
-// Daily briefing (template-based preview; AI-written briefings arrive in Phase 11)
+// Daily briefing (built from the user's data with fixed wording; never invents anything)
 // ---------------------------------------------------------------------------
 export interface BriefingSection {
   title: string;
@@ -347,7 +348,7 @@ export interface Briefing {
   sections: BriefingSection[];
   priorities: string[];
   /** Sources that aren't connected, so the briefing can't include them. */
-  unavailable: { label: string; phase: number }[];
+  unavailable: { label: string; to: string }[];
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

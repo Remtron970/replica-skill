@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ACADEMIC, DEFAULT_DASHBOARD, DEFAULT_PREFS, normalizeAcademic, normalizeDashboard, normalizeAiSettings, normalizeHealthSettings, normalizeNewsSettings, parsePrefs, pickWinner, prefsToRow, rowToPrefs, type Prefs } from "./sync";
+import { DEFAULT_NOTIFY_SETTINGS, normalizeNotifySettings, DEFAULT_ACADEMIC, DEFAULT_DASHBOARD, DEFAULT_PREFS, normalizeAcademic, normalizeDashboard, normalizeAiSettings, normalizeHealthSettings, normalizeNewsSettings, parsePrefs, pickWinner, prefsToRow, rowToPrefs, type Prefs } from "./sync";
 
 describe("parsePrefs", () => {
   it("returns defaults for missing or broken data", () => {
@@ -25,6 +25,7 @@ describe("parsePrefs", () => {
       news: { location: { label: "Grand Junction, Colorado", lat: 39.0639, lon: -108.5506, country: "US", regionKey: "us-colorado-grand-junction", query: '"Grand Junction" Colorado', timezone: "America/Denver" }, tempUnit: "c", hidden: ["sports"], muted: ["Example Outlet"] },
       calendar: { weekStartsOn: 1, showClasses: false, showAssignments: true, showTasks: false, view: "week" },
       ai: { sections: { academics: true, schedule: true, assignments: true, email: false, health: true, news: true, calendar: true, productivity: false } },
+      notify: { ...DEFAULT_NOTIFY_SETTINGS, briefing: { enabled: true, time: "06:45" }, quiet: { enabled: false, start: "23:00", end: "06:30" }, maxPerHour: 4 },
       updatedAt: 1_700_000_000_000,
     };
     expect(parsePrefs(JSON.stringify(p))).toEqual(p);
@@ -62,6 +63,17 @@ describe("normalizeAiSettings", () => {
     expect(Object.values(d.sections).filter(Boolean)).toHaveLength(7);
     expect(normalizeAiSettings({ sections: { health: true, email: "no", hacking: true } }).sections).toMatchObject({ health: true, email: true });
     expect(normalizeAiSettings({ sections: { health: true, hacking: true } }).sections).not.toHaveProperty("hacking");
+  });
+});
+
+describe("normalizeNotifySettings", () => {
+  it("fills defaults (quiet hours on, 7 AM briefing) and rejects bad times and values", () => {
+    expect(normalizeNotifySettings(undefined)).toEqual(DEFAULT_NOTIFY_SETTINGS);
+    const n = normalizeNotifySettings({ briefing: { enabled: false, time: "25:00" }, classes: { leadMinutes: 7 }, maxPerHour: 1000, weekly: { day: 3, time: "17:30" } });
+    expect(n.briefing).toEqual({ enabled: false, time: "07:00" });
+    expect(n.classes.leadMinutes).toBe(5);
+    expect(n.maxPerHour).toBe(6);
+    expect(n.weekly).toEqual({ enabled: true, day: 3, time: "17:30" });
   });
 });
 

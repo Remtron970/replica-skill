@@ -7,11 +7,8 @@ import { Badge, Button, Chip, IconChip, ListRow, PageHeader, SectionCard, Segmen
 import { useAuth } from "../../lib/auth";
 import { CustomizeDashboard } from "../home/CustomizeDashboard";
 import { SchoolConnections } from "./SchoolConnections";
+import { NotificationSettings } from "../notify/NotificationSettings";
 import { MAX_PINS, usePrefs, type ThemePref } from "../../lib/prefs";
-
-const COMING = [
-  ["Notification preferences", 11],
-] as const;
 
 export function SettingsPage() {
   const s = SECTION_BY_ID.settings;
@@ -55,6 +52,7 @@ export function SettingsPage() {
         </SectionCard>
 
         <SchoolConnections />
+        <NotificationSettings />
 
         <SectionCard title="Profile" subtitle="Used for your greeting. Saved on this device until sign-in arrives (Phase 3).">
           <form
@@ -122,15 +120,6 @@ export function SettingsPage() {
           <InstallCard />
         </SectionCard>
 
-        <SectionCard title="Coming next">
-          <ul className="divide-y divide-line">
-            {COMING.map(([label, phase]) => (
-              <li key={label}>
-                <ListRow title={label} trailing={<Badge>Phase {phase}</Badge>} />
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
 
         <SectionCard title="About">
           <ListRow

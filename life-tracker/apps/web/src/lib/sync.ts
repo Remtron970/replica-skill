@@ -129,6 +129,56 @@ export function normalizeAiSettings(raw: unknown): AiSettings {
   return { sections: Object.fromEntries(AI_SECTIONS.map((s) => [s, typeof r[s] === "boolean" ? (r[s] as boolean) : DEFAULT_AI_SETTINGS.sections[s]])) as Record<AiSection, boolean> };
 }
 
+/** Notifications & briefings (synced). */
+export interface NotifySettings {
+  briefing: { enabled: boolean; time: string };
+  weekly: { enabled: boolean; day: number; time: string };
+  deadlines: { enabled: boolean; leadHours: number };
+  classes: { enabled: boolean; leadMinutes: number };
+  events: boolean;
+  email: boolean;
+  news: boolean;
+  weather: boolean;
+  quiet: { enabled: boolean; start: string; end: string };
+  /** Urgent weather warnings still alert during quiet hours. */
+  urgentWeatherInQuiet: boolean;
+  maxPerHour: number;
+}
+export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = {
+  briefing: { enabled: true, time: "07:00" },
+  weekly: { enabled: true, day: 0, time: "18:00" },
+  deadlines: { enabled: true, leadHours: 24 },
+  classes: { enabled: true, leadMinutes: 5 },
+  events: true,
+  email: true,
+  news: true,
+  weather: true,
+  quiet: { enabled: true, start: "22:00", end: "07:00" },
+  urgentWeatherInQuiet: true,
+  maxPerHour: 6,
+};
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export function normalizeNotifySettings(raw: unknown): NotifySettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<NotifySettings>;
+  const d = DEFAULT_NOTIFY_SETTINGS;
+  const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
+  const time = (v: unknown, def: string) => (typeof v === "string" && HHMM.test(v) ? v : def);
+  const pick = <T extends number>(v: unknown, allowed: T[], def: T) => (allowed.includes(v as T) ? (v as T) : def);
+  return {
+    briefing: { enabled: bool(r.briefing?.enabled, d.briefing.enabled), time: time(r.briefing?.time, d.briefing.time) },
+    weekly: { enabled: bool(r.weekly?.enabled, d.weekly.enabled), day: pick(r.weekly?.day, [0, 1, 2, 3, 4, 5, 6], d.weekly.day), time: time(r.weekly?.time, d.weekly.time) },
+    deadlines: { enabled: bool(r.deadlines?.enabled, d.deadlines.enabled), leadHours: pick(r.deadlines?.leadHours, [2, 6, 12, 24, 48], d.deadlines.leadHours) },
+    classes: { enabled: bool(r.classes?.enabled, d.classes.enabled), leadMinutes: pick(r.classes?.leadMinutes, [2, 5, 10, 15], d.classes.leadMinutes) },
+    events: bool(r.events, d.events),
+    email: bool(r.email, d.email),
+    news: bool(r.news, d.news),
+    weather: bool(r.weather, d.weather),
+    quiet: { enabled: bool(r.quiet?.enabled, d.quiet.enabled), start: time(r.quiet?.start, d.quiet.start), end: time(r.quiet?.end, d.quiet.end) },
+    urgentWeatherInQuiet: bool(r.urgentWeatherInQuiet, d.urgentWeatherInQuiet),
+    maxPerHour: pick(r.maxPerHour, [2, 4, 6, 10, 20], d.maxPerHour),
+  };
+}
+
 export interface Prefs {
   name: string;
   theme: ThemePref;
@@ -142,6 +192,7 @@ export interface Prefs {
   news: NewsSettings;
   calendar: CalendarSettings;
   ai: AiSettings;
+  notify: NotifySettings;
   /** ms since epoch of the last change on any device; 0 = never changed. */
   updatedAt: number;
 }
@@ -154,7 +205,7 @@ export const DASHBOARD_SECTIONS: { id: DashboardSectionId; label: string }[] = [
   { id: "important", label: "Important" },
 ];
 export const DEFAULT_DASHBOARD: DashboardItem[] = DASHBOARD_SECTIONS.map((s) => ({ id: s.id, visible: true }));
-export const DEFAULT_PREFS: Prefs = { name: "", theme: "system", pins: DEFAULT_PINS, dashboard: DEFAULT_DASHBOARD, demo: false, academic: DEFAULT_ACADEMIC, schedule: DEFAULT_SCHEDULE_SETTINGS, email: DEFAULT_EMAIL_SETTINGS, health: DEFAULT_HEALTH_SETTINGS, news: DEFAULT_NEWS_SETTINGS, calendar: DEFAULT_CALENDAR_SETTINGS, ai: DEFAULT_AI_SETTINGS, updatedAt: 0 };
+export const DEFAULT_PREFS: Prefs = { name: "", theme: "system", pins: DEFAULT_PINS, dashboard: DEFAULT_DASHBOARD, demo: false, academic: DEFAULT_ACADEMIC, schedule: DEFAULT_SCHEDULE_SETTINGS, email: DEFAULT_EMAIL_SETTINGS, health: DEFAULT_HEALTH_SETTINGS, news: DEFAULT_NEWS_SETTINGS, calendar: DEFAULT_CALENDAR_SETTINGS, ai: DEFAULT_AI_SETTINGS, notify: DEFAULT_NOTIFY_SETTINGS, updatedAt: 0 };
 
 /** Keep known sections in the saved order, drop junk/duplicates, append any new sections. */
 export function normalizeDashboard(raw: unknown): DashboardItem[] {
@@ -194,6 +245,7 @@ export function parsePrefs(json: string | null): Prefs {
       news: normalizeNewsSettings(raw.news),
       calendar: normalizeCalendarSettings(raw.calendar),
       ai: normalizeAiSettings(raw.ai),
+      notify: normalizeNotifySettings(raw.notify),
       updatedAt: typeof raw.updatedAt === "number" && raw.updatedAt > 0 ? raw.updatedAt : 0,
     };
   } catch {
@@ -217,6 +269,7 @@ export interface ProfileRow {
   news_settings?: unknown;
   calendar_settings?: unknown;
   ai_settings?: unknown;
+  notification_settings?: unknown;
   prefs_updated_at: string;
 }
 
@@ -235,6 +288,7 @@ export function rowToPrefs(row: ProfileRow): Prefs {
     news: normalizeNewsSettings(row.news_settings),
     calendar: normalizeCalendarSettings(row.calendar_settings),
     ai: normalizeAiSettings(row.ai_settings),
+    notify: normalizeNotifySettings(row.notification_settings),
     updatedAt: Number.isFinite(t) && t > 0 ? t : 0,
   };
 }
@@ -254,6 +308,7 @@ export function prefsToRow(p: Prefs, timezone: string): Omit<ProfileRow, "id"> {
     news_settings: p.news,
     calendar_settings: p.calendar,
     ai_settings: p.ai,
+    notification_settings: p.notify,
     prefs_updated_at: new Date(p.updatedAt || 0).toISOString(),
   };
 }

@@ -162,6 +162,8 @@ async function cloudChecks() {
       const text = important.length ? `You have **${important.length} important email**:\n\n- **${important[0].subject}** from ${important[0].from}: ${important[0].summary}` : "No important emails.";
       return nd([{ t: "text", d: text }, { t: "done", content: [{ type: "text", text }], stop_reason: "end_turn", model: "claude-opus-5-5" }]);
     }
+    if (u.pathname === "/rest/v1/push_subscriptions") return json(200, [], { "content-range": "*/0" });
+    if (u.pathname === "/rest/v1/scheduled_notifications") return req.method() === "GET" ? json(200, []) : json(204);
     if (u.pathname === "/functions/v1/news-refresh") return json(200, { ok: true, results: [{ region: "world", status: "refreshed", saved: 3, problems: [] }] });
     if (u.pathname === "/rest/v1/news_articles") return json(200, NEWS_ROWS(Date.now()));
     if (u.pathname === "/rest/v1/news_regions") return json(200, [{ region_key: "world", label: "World", last_refreshed_at: new Date().toISOString(), last_error: "NPR: HTTP 503" }]);
@@ -795,7 +797,16 @@ try {
     // In-app reminder: Lab report (due Thu 11:59 PM) reminds 1 day before = Wed 11:59 PM.
     await p.clock.setSystemTime(new Date(2026, 10, 25, 23, 59, 20));
     await p.waitForTimeout(35_000);
-    ok(await p.getByText("Reminder: this is due soon.").isVisible(), "assignment reminder appears while the app is open");
+    // 11:59 PM is inside the default quiet hours (10 PM–7 AM): it goes quietly to the notification list.
+    ok(!(await p.getByText("Due tomorrow: Lab report").first().isVisible().catch(() => false)), "quiet hours: no pop-up at 11:59 PM");
+    // The test clock jumped ~15 hours while the pop-up was animating, which freezes page transitions in the
+    // test browser (real devices' animation clocks never jump); reload to show the list.
+    await p.goto(`${URL}#/notifications`);
+    await p.reload();
+    await p.getByRole("heading", { name: "Notifications", level: 1 }).waitFor({ timeout: 8000 });
+    await settle(p, 500);
+    const nl = await p.locator("main").innerText();
+    ok(nl.includes("Due tomorrow: Lab report") && nl.includes("delivered quietly"), "assignment reminder lands in the notification list, delivered quietly");
     await ctx.close();
   }
 
@@ -995,6 +1006,59 @@ try {
     const home = await m.locator("main").innerText();
     ok(/Tasks done\s*1\s[\s\S]{0,6}of 2/.test(home), "Home: tasks done today (1 of 2)");
     ok(home.includes("Call coach"), "Home: open tasks in the briefing");
+    await ctx.close();
+  }
+
+  console.log("\nNotifications & briefing (no cloud): reminders, center, settings, weekly recap");
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const m = await ctx.newPage();
+    watch(m, "notify");
+    await m.clock.setSystemTime(new Date(2026, 11, 1, 14, 0)); // Tue 1 Dec, 2 PM (outside quiet hours)
+    await m.goto(`${URL}#/calendar`);
+    await settle(m);
+    await m.getByRole("button", { name: "Add", exact: true }).first().click();
+    const d = m.getByRole("dialog");
+    await d.getByLabel("Name").fill("Study group");
+    await d.getByLabel("Date").fill("2026-12-01");
+    await d.getByLabel("Starts").fill("14:20");
+    await d.getByLabel("Ends").fill("15:00");
+    await d.getByLabel("Reminder").selectOption("15");
+    await d.getByRole("button", { name: "Save" }).click();
+    await settle(m, 300);
+    await m.clock.setSystemTime(new Date(2026, 11, 1, 14, 5, 10));
+    await m.waitForTimeout(32_000);
+    ok(await m.getByText("Starts today at 2:20 PM").first().isVisible(), "event reminder pops up at its time while the app is open");
+    ok((await m.getByRole("link", { name: /Notifications, 1 unread/ }).count()) >= 1, "unread count shows on the bell");
+    await m.goto(`${URL}#/notifications`);
+    await m.reload(); // see the note in the schedule walkthrough about the jumped test clock
+    await m.getByRole("heading", { name: "Notifications", level: 1 }).waitFor({ timeout: 8000 });
+    await settle(m, 400);
+    ok((await m.locator("main").innerText()).includes("Study group"), "notification list shows it");
+    const vn = await axe(m);
+    ok(vn.length === 0, `Notifications page passes axe${vn.length ? ": " + vn.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
+    if (vn.length) for (const x of vn) for (const n of x.nodes.slice(0, 3)) console.log(`      ${x.id}: ${n.target.join(" ")} — ${n.html.slice(0, 200)}`);
+    await m.getByRole("button", { name: "Mark all read" }).click();
+    ok((await m.getByRole("link", { name: "Notifications", exact: true }).count()) >= 1, "mark all read clears the count");
+    await m.goto(`${URL}#/settings#notifications`);
+    await settle(m, 500);
+    const st = await m.locator("#notifications").innerText();
+    ok(st.includes("Phone notifications need cloud sync."), "settings explain phone notifications need cloud sync");
+    await m.getByRole("switch", { name: "Quiet hours" }).click();
+    ok((await m.getByLabel("From").isDisabled()) && (await m.getByRole("switch", { name: "Quiet hours" }).getAttribute("aria-checked")) === "false", "quiet hours can be turned off");
+    const vs = await axe(m);
+    ok(vs.length === 0, `Notification settings pass axe${vs.length ? ": " + vs.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
+    if (vs.length) for (const x of vs) for (const n of x.nodes.slice(0, 3)) console.log(`      ${x.id}: ${n.target.join(" ")} — ${n.failureSummary?.split("\n")[1]?.trim()}`);
+    await m.goto(`${URL}#/briefing?view=week`);
+    await settle(m, 500);
+    const wk = await m.locator("main").innerText();
+    ok(wk.includes("Weekly recap") && wk.includes("Unavailable data") && wk.includes("Grades"), "weekly recap lists what isn't set up instead of inventing numbers");
+    await m.getByRole("radio", { name: "Today" }).click();
+    await settle(m, 300);
+    ok((await m.locator("main").innerText()).includes("Daily briefing"), "full daily briefing page");
+    const vb = await axe(m);
+    ok(vb.length === 0, `Briefing page passes axe${vb.length ? ": " + vb.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
+    if (SHOTS) await m.screenshot({ path: `${SHOTS}/desktop-briefing.png`, fullPage: true });
     await ctx.close();
   }
 
