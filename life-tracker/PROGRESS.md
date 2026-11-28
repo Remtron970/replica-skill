@@ -328,3 +328,50 @@ Your city: Grand Junction, Colorado (you pick it once in the app; it isn't hard-
   documentation. Real headlines also need the function deployed (docs/SETUP_NEWS.md).
 
 **Next step:** Phase 9 — Calendar & productivity.
+
+## Phase 9 — Calendar & productivity (2026-11-29)
+
+**Completed**
+- Calendar: month, week and day views that merge your events, classes (from
+  Schedule), assignment due dates and dated tasks, with a color legend and a
+  setting to hide each source; Sunday- or Monday-first weeks.
+- Events: all-day and multi-day, location, notes, repeats (daily, weekdays,
+  weekly, monthly, yearly, with an end date) that keep their local time across
+  daylight saving, and reminders shown while the app is open.
+- Calendar files (.ics) for Apple Calendar, Outlook and school calendars: time
+  zones, all-day ranges, repeat rules with counts, skipped and moved dates,
+  cancelled events; re-importing updates; says what it couldn't read.
+- Google Calendar, read-only (`calendar.readonly`): turned-on calendars, 30 days
+  back to 6 months ahead; changes and deletions in Google carry over; events open
+  read-only with a link to Google; disconnect removes them here only.
+- Productivity: tasks (due date, priority, notes, link to a goal; overdue/today/
+  upcoming; finished-per-week chart), habits (planned days, times a day, streaks
+  that skip unplanned days, best streak, 30-day rate, 14-day chart), goals
+  (reach a number with progress history and pace, or milestones).
+- Home: tasks done today, events this week, today's events in Important, open
+  and overdue tasks in the briefing.
+
+**Verified**
+- Unit: 281 tests (also run in Mountain Time) — repeats incl. daylight saving,
+  short months and leap days; .ics parsing; merged agenda; reminders; streaks;
+  goal pace; Google Calendar sync end to end with fakes (moves, deletions,
+  revoked access).
+- Database: owners only; invalid events/habits/goals/tasks rejected.
+- End-to-end: 211 checks incl. creating a weekly event with a reminder, week/day
+  views, importing a .ics file, tasks/habits/goals on a phone, Home, connecting
+  Google Calendar and read-only Google events against a simulated Supabase.
+  Accessibility scans pass.
+
+**Fixed along the way**
+- Day view and the selected day's list used noon as the start of the day, which
+  would have hidden morning events.
+- The selected day's list was empty after paging to another month.
+- Low-contrast "today" circle and other-month dates; month-grid button labels.
+- Shared Google error text said "Reconnect Google Classroom" for every Google
+  service; Home still said connections "arrive in Phases 6–8".
+
+**Not verified yet (needs your setup)**
+- Real Google Calendar (enable the API, add the scope, deploy two functions:
+  docs/SETUP_CALENDAR.md).
+
+**Next step:** Phase 10 — AI assistant.

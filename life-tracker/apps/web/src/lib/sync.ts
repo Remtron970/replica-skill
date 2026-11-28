@@ -98,6 +98,26 @@ export function normalizeNewsSettings(raw: unknown): NewsSettings {
   };
 }
 
+/** Calendar settings (synced). */
+export interface CalendarSettings {
+  weekStartsOn: 0 | 1;
+  showClasses: boolean;
+  showAssignments: boolean;
+  showTasks: boolean;
+  view: "month" | "week" | "day";
+}
+export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = { weekStartsOn: 0, showClasses: true, showAssignments: true, showTasks: true, view: "month" };
+export function normalizeCalendarSettings(raw: unknown): CalendarSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<CalendarSettings>;
+  return {
+    weekStartsOn: r.weekStartsOn === 1 ? 1 : 0,
+    showClasses: r.showClasses !== false,
+    showAssignments: r.showAssignments !== false,
+    showTasks: r.showTasks !== false,
+    view: r.view === "week" || r.view === "day" ? r.view : "month",
+  };
+}
+
 export interface Prefs {
   name: string;
   theme: ThemePref;
@@ -109,6 +129,7 @@ export interface Prefs {
   email: EmailSettings;
   health: HealthSettings;
   news: NewsSettings;
+  calendar: CalendarSettings;
   /** ms since epoch of the last change on any device; 0 = never changed. */
   updatedAt: number;
 }
@@ -121,7 +142,7 @@ export const DASHBOARD_SECTIONS: { id: DashboardSectionId; label: string }[] = [
   { id: "important", label: "Important" },
 ];
 export const DEFAULT_DASHBOARD: DashboardItem[] = DASHBOARD_SECTIONS.map((s) => ({ id: s.id, visible: true }));
-export const DEFAULT_PREFS: Prefs = { name: "", theme: "system", pins: DEFAULT_PINS, dashboard: DEFAULT_DASHBOARD, demo: false, academic: DEFAULT_ACADEMIC, schedule: DEFAULT_SCHEDULE_SETTINGS, email: DEFAULT_EMAIL_SETTINGS, health: DEFAULT_HEALTH_SETTINGS, news: DEFAULT_NEWS_SETTINGS, updatedAt: 0 };
+export const DEFAULT_PREFS: Prefs = { name: "", theme: "system", pins: DEFAULT_PINS, dashboard: DEFAULT_DASHBOARD, demo: false, academic: DEFAULT_ACADEMIC, schedule: DEFAULT_SCHEDULE_SETTINGS, email: DEFAULT_EMAIL_SETTINGS, health: DEFAULT_HEALTH_SETTINGS, news: DEFAULT_NEWS_SETTINGS, calendar: DEFAULT_CALENDAR_SETTINGS, updatedAt: 0 };
 
 /** Keep known sections in the saved order, drop junk/duplicates, append any new sections. */
 export function normalizeDashboard(raw: unknown): DashboardItem[] {
@@ -159,6 +180,7 @@ export function parsePrefs(json: string | null): Prefs {
       email: normalizeEmailSettings(raw.email),
       health: normalizeHealthSettings(raw.health),
       news: normalizeNewsSettings(raw.news),
+      calendar: normalizeCalendarSettings(raw.calendar),
       updatedAt: typeof raw.updatedAt === "number" && raw.updatedAt > 0 ? raw.updatedAt : 0,
     };
   } catch {
@@ -180,6 +202,7 @@ export interface ProfileRow {
   email_settings?: unknown;
   health_settings?: unknown;
   news_settings?: unknown;
+  calendar_settings?: unknown;
   prefs_updated_at: string;
 }
 
@@ -196,6 +219,7 @@ export function rowToPrefs(row: ProfileRow): Prefs {
     email: normalizeEmailSettings(row.email_settings),
     health: normalizeHealthSettings(row.health_settings),
     news: normalizeNewsSettings(row.news_settings),
+    calendar: normalizeCalendarSettings(row.calendar_settings),
     updatedAt: Number.isFinite(t) && t > 0 ? t : 0,
   };
 }
@@ -213,6 +237,7 @@ export function prefsToRow(p: Prefs, timezone: string): Omit<ProfileRow, "id"> {
     email_settings: p.email,
     health_settings: p.health,
     news_settings: p.news,
+    calendar_settings: p.calendar,
     prefs_updated_at: new Date(p.updatedAt || 0).toISOString(),
   };
 }

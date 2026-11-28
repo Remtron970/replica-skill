@@ -23,6 +23,7 @@ Run each file in `life-tracker/supabase/migrations/` **in order** (oldest first)
 5. `20261127040000_email.sql` — email recap
 6. `20261127050000_health.sql` — health (steps, activity, optional weight)
 7. `20261128000000_news.sql` — news cache and news settings
+8. `20261129000000_calendar_productivity.sql` — events, tasks, habits, goals
 
 For each: **SQL Editor → New query**, paste the whole file, **Run**, and check it
 says "Success". (With the Supabase CLI you can instead run `supabase link` and

@@ -77,17 +77,18 @@ planned as an optional add-on after Gmail is solid.
 
 ## Calendar
 
-### Google Calendar ✅
-- Google OAuth, `calendar.readonly` (read) — and optionally `calendar.events`
-  if you want events created in Life Tracker to appear in Google Calendar
-  (we'll ask before enabling).
+### Google Calendar ✅ built (Phase 9, setup: [SETUP_CALENDAR.md](SETUP_CALENDAR.md))
+- Google OAuth, `calendar.readonly` only. Turned-on calendars, 30 days back to
+  6 months ahead; repeats expanded by Google. Writing to Google Calendar is not
+  built (it would need a write scope; not requested).
 
 ### Apple Calendar (iCloud) ⚠️
 - No web API. Options:
   1. **Native shell (EventKit):** reads the iPhone's calendars with the standard
      iOS permission prompt — best experience.
-  2. **Subscribe by ICS link:** if you share a calendar publicly in iCloud, paste
-     its link; we read it (read-only).
+  2. **Calendar file (.ics) import** ✅ built: export or download the calendar
+     as .ics and import it in Calendar → Settings. (Live subscription by link
+     isn't built: it needs a server fetch per calendar; possible later.)
 - We will not ask for your Apple ID password.
 
 ---

@@ -5,8 +5,9 @@
 > `grade_categories`, `grade_items`, `past_courses`, `integrations`,
 > `integration_tokens`, `sync_runs`, `day_types`, `schedule_blocks`,
 > `schedule_exceptions`, `assignments`, `emails`, `health_daily`, `weight_entries`,
-> `health_ingest_tokens`, `news_regions`, `news_articles` (and `profiles.schedule_settings`, `profiles.email_settings`,
-> `profiles.health_settings`, `profiles.news_settings`). The rest of this document is the plan for
+> `health_ingest_tokens`, `news_regions`, `news_articles`, `events`, `tasks`, `habits`, `habit_logs`,
+> `goals`, `goal_entries` (and `profiles.schedule_settings`, `profiles.email_settings`,
+> `profiles.health_settings`, `profiles.news_settings`, `profiles.calendar_settings`). The rest of this document is the plan for
 > later phases.
 >
 > **Sync model** (all synced tables): `id` is created on the device so records
@@ -65,8 +66,8 @@ unweighted = Σ(points×credits)/Σcredits; weighted adds `weight_bonus`
 | `schedule_blocks` | user_id, course_id (nullable), title, teacher, room, day_pattern (`weekly` with days int[] **or** `rotation` with rotation_day e.g. "A"/"B"), start_time, end_time, term_id |
 | `rotation_calendar` | user_id, date, rotation_day — supports A/B and block schedules |
 | `schedule_exceptions` | user_id, date, kind (`no_school/early_release/custom`), note |
-| `calendar_events` | user_id, title, starts_at, ends_at, all_day, location, notes, calendar_name, color, recurrence_rule (RRULE), source, external_id |
-| `reminders` | user_id, title, remind_at, recurrence_rule, done_at, linked_type, linked_id |
+| `events` (built) | user_id, title, starts_at, ends_at (≤ 62 days long), all_day (stored as UTC midnight dates), location, notes, calendar_name, url (https), repeat (`none/daily/weekdays/weekly/monthly/yearly`), repeat_until, reminder_minutes, source (`manual/google_calendar/ics`), external_id. Google and .ics repeats arrive already expanded. |
+| Reminders | Built into `events.reminder_minutes` and `assignments.reminder_minutes` (no separate table). |
 
 ## Assignments
 | Table | Key columns |
@@ -96,11 +97,11 @@ unweighted = Σ(points×credits)/Σcredits; weighted adds `weight_bonus`
 ## Productivity
 | Table | Key columns |
 |---|---|
-| `tasks` | user_id, title, notes, due_on, priority, completed_at, list (`today/someday`), sort_order |
-| `goals` | user_id, title, period (`week/month/custom`), target_value, unit, current_value, starts_on, ends_on, status |
-| `habits` | user_id, name, icon, color, schedule (days int[] or times-per-week), target_per_day, archived |
-| `habit_logs` | habit_id, day, count — streaks computed from this |
-| `milestones` | user_id, title, achieved_at, kind (auto e.g. "30-day streak" or manual) |
+| `tasks` (built) | user_id, title, notes, due_on, priority, done_at, goal_id |
+| `habits` (built) | user_id, name, days smallint[] (0 = Sun), target (times a day), color, archived, sort |
+| `habit_logs` (built) | user_id, habit_id, day, count — id derived from habit + day so devices never duplicate a check-in; streaks computed in the app |
+| `goals` (built) | user_id, title, kind (`number/milestones`), target, unit, deadline, milestones jsonb (≤ 50 steps), archived |
+| `goal_entries` (built) | user_id, goal_id, day, amount, note — progress history for charts |
 
 ## Automation & AI
 | Table | Key columns |

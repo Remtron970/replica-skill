@@ -91,6 +91,8 @@ export interface HomeData {
   steps?: { today: number | null; week: number };
   weather?: HomeWeather;
   tasks?: { done: number; total: number };
+  /** Titles of open tasks (live mode). */
+  taskLists?: { overdue: string[]; today: string[] };
   /** GPA and average, computed with the user's own grading settings. */
   grades?: { gpa: number | null; average: number | null };
   /** The user's block schedule (when set up); otherwise `schedule` is used. */
@@ -113,6 +115,12 @@ export interface LiveInputs {
   emails?: EmailRecord[];
   /** Steps from Health (Apple Health via the Shortcut, or typed in). */
   steps?: { today: number | null; week: number; hasData: boolean };
+  /** Calendar events (repeats already expanded) for roughly the next week. */
+  events?: CalEvent[];
+  /** Tasks due today (done / total) and open overdue tasks. */
+  tasks?: { done: number; total: number; overdue: string[]; today: string[] };
+  /** Whether the user has any tasks or habits at all. */
+  hasProductivity?: boolean;
   /** Top stories from News (already grouped), newest/most-reported first. */
   news?: NewsItem[];
   weather?: HomeWeather;
@@ -146,7 +154,7 @@ export function liveData(input?: LiveInputs, now = new Date()): HomeData {
     : [];
   return {
     mode: "live",
-    connected: { ...NONE, grades: hasGrades, school: hasSchool, email: mail.length > 0, health: !!input?.steps?.hasData, news: (input?.news?.length ?? 0) > 0 },
+    connected: { ...NONE, grades: hasGrades, school: hasSchool, email: mail.length > 0, health: !!input?.steps?.hasData, news: (input?.news?.length ?? 0) > 0, calendar: (input?.events?.length ?? 0) > 0, tasks: !!input?.hasProductivity },
     courses: hasGrades ? input!.summaries.filter((s) => s.result.percent !== null).map((s) => ({ id: s.course.id, name: s.course.name, teacher: s.course.teacher, percent: s.result.percent as number, credits: s.course.credits })) : [],
     schedule: [],
     scheduleFor: hasSchedule ? input!.schedule!.forDay : undefined,
@@ -164,7 +172,9 @@ export function liveData(input?: LiveInputs, now = new Date()): HomeData {
       unread: e.unread,
       needsReply: e.needsReply,
     })),
-    events: [],
+    events: input?.events ?? [],
+    tasks: input?.tasks ? { done: input.tasks.done, total: input.tasks.total } : undefined,
+    taskLists: input?.tasks ? { overdue: input.tasks.overdue, today: input.tasks.today } : undefined,
     gradeUpdates,
     news: input?.news ?? [],
     weather: input?.weather,
@@ -398,6 +408,14 @@ export function buildBriefing(d: HomeData, now: Date): Briefing {
       );
     sections.push({ title: "Email", lines: y.length ? y.map((e) => `${e.important ? "★ " : ""}${e.from}: ${e.summary}`) : ["No new email."] });
     y.filter((e) => e.needsReply).forEach((e) => priorities.push(`Reply to ${e.from} about “${e.subject}”`));
+  }
+
+  if (d.taskLists && (d.taskLists.today.length || d.taskLists.overdue.length)) {
+    sections.push({ title: "Tasks", lines: [...d.taskLists.overdue.map((t) => `Overdue: ${t}`), ...d.taskLists.today] });
+    const todo = d.taskLists.today;
+    if (todo.length) summary.push(`Still to do today: ${todo.slice(0, 3).join(", ")}${todo.length > 3 ? ` and ${todo.length - 3} more` : ""}.`);
+    if (d.taskLists.overdue.length) summary.push(`${plural(d.taskLists.overdue.length, "task")} overdue.`);
+    d.taskLists.overdue.slice(0, 2).forEach((t) => priorities.push(`Catch up: ${t}`));
   }
 
   if (d.connected.calendar) {

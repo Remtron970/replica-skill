@@ -2,6 +2,8 @@ import type { Course, GradeCategory, GradeItem, GradingScale, PastCourse, Term }
 import type { Assignment } from "../../features/assignments/types";
 import type { EmailRecord } from "../../features/email/types";
 import type { HealthDay, WeightEntry } from "../../features/health/types";
+import type { CalendarEvent } from "../../features/calendar/types";
+import type { Goal, GoalEntry, Habit, HabitLog, Task } from "../../features/productivity/types";
 import type { DayType, ScheduleBlock, ScheduleException } from "../../features/schedule/blockSchedule";
 import { Collection, type Source, type SyncRecord } from "./collection";
 import type { CollectionBinding } from "./engine";
@@ -68,6 +70,12 @@ export const store = {
   emails: new Collection<EmailRecord>("emails"),
   health: new Collection<HealthDay>("health_daily"),
   weights: new Collection<WeightEntry>("weight_entries"),
+  events: new Collection<CalendarEvent>("events"),
+  tasks: new Collection<Task>("tasks"),
+  habits: new Collection<Habit>("habits"),
+  habitLogs: new Collection<HabitLog>("habit_logs"),
+  goals: new Collection<Goal>("goals"),
+  goalEntries: new Collection<GoalEntry>("goal_entries"),
 };
 
 export const bindings = [
@@ -138,6 +146,12 @@ export const bindings = [
   }, ["importance"]),
   binding(store.health, "health_daily", { day: "day", steps: "steps", distanceKm: "distance_km", activeEnergyKcal: "active_energy_kcal", exerciseMinutes: "exercise_minutes" }, ["steps", "distanceKm", "activeEnergyKcal", "exerciseMinutes"]),
   binding(store.weights, "weight_entries", { measuredAt: "measured_at", weightKg: "weight_kg" }, ["weightKg"]),
+  binding(store.events, "events", { title: "title", startsAt: "starts_at", endsAt: "ends_at", allDay: "all_day", location: "location", notes: "notes", calendarName: "calendar_name", url: "url", repeat: "repeat", repeatUntil: "repeat_until", reminderMinutes: "reminder_minutes" }),
+  binding(store.tasks, "tasks", { title: "title", notes: "notes", dueOn: "due_on", priority: "priority", doneAt: "done_at", goalId: "goal_id" }),
+  binding(store.habits, "habits", { name: "name", days: "days", target: "target", color: "color", archived: "archived", sort: "sort" }),
+  binding(store.habitLogs, "habit_logs", { habitId: "habit_id", day: "day", count: "count" }),
+  binding(store.goals, "goals", { title: "title", kind: "kind", target: "target", unit: "unit", deadline: "deadline", milestones: "milestones", archived: "archived" }, ["target"]),
+  binding(store.goalEntries, "goal_entries", { goalId: "goal_id", day: "day", amount: "amount", note: "note" }, ["amount"]),
 ] as unknown as CollectionBinding<SyncRecord>[];
 
 export const allCollections = Object.values(store) as Collection<SyncRecord>[];

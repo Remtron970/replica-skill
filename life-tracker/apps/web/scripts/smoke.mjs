@@ -81,7 +81,7 @@ async function mockWeather(ctx) {
   ] })));
   return calls;
 }
-const SYNC_TABLES = ["terms", "grading_scales", "courses", "grade_categories", "grade_items", "past_courses", "day_types", "schedule_blocks", "schedule_exceptions", "assignments", "emails", "health_daily", "weight_entries"];
+const SYNC_TABLES = ["terms", "grading_scales", "courses", "grade_categories", "grade_items", "past_courses", "day_types", "schedule_blocks", "schedule_exceptions", "assignments", "emails", "health_daily", "weight_entries", "events", "tasks", "habits", "habit_logs", "goals", "goal_entries"];
 const NEWS_ROWS = (now) => [
   { id: "a".repeat(32), region_key: "world", provider: "guardian", category: "world", title: "Trade summit: leaders meet in Geneva – live updates", summary: "Leaders meet for a second day.", source_name: "The Guardian", url: "https://www.theguardian.com/world/live/summit", image_url: null, published_at: new Date(now - 10 * 60_000).toISOString(), is_live: true },
   { id: "b".repeat(32), region_key: "world", provider: "rss", category: "world", title: "Leaders meet for second day of trade summit in Geneva", summary: "Talks continue on trade.", source_name: "BBC News", url: "https://www.bbc.co.uk/news/articles/summit", image_url: null, published_at: new Date(now - 20 * 60_000).toISOString(), is_live: false },
@@ -144,6 +144,8 @@ async function cloudChecks() {
       healthKeys.splice(0, healthKeys.length, { id: "hk1", created_at: new Date().toISOString(), last_used_at: null });
       return json(200, { ok: true, key: "lth_TESTKEY0000000000000000000000000000000000000", url: "https://test.supabase.co/functions/v1/health-ingest" });
     }
+    if (u.pathname === "/functions/v1/google-auth" && body?.service === "calendar") return json(200, { url: `http://localhost:${CLOUD_PORT}/#/calendar?gcal=connected` });
+    if (u.pathname === "/functions/v1/calendar-sync") return json(200, { ok: true, calendars: 1, upserted: 1, removed: 0 });
     if (u.pathname === "/functions/v1/news-refresh") return json(200, { ok: true, results: [{ region: "world", status: "refreshed", saved: 3, problems: [] }] });
     if (u.pathname === "/rest/v1/news_articles") return json(200, NEWS_ROWS(Date.now()));
     if (u.pathname === "/rest/v1/news_regions") return json(200, [{ region_key: "world", label: "World", last_refreshed_at: new Date().toISOString(), last_error: "NPR: HTTP 503" }]);
@@ -320,6 +322,24 @@ async function cloudChecks() {
   await settle(c, 1000);
   ok((await c.locator("main").innerText()).includes("9,120"), "Home: steps today from Apple Health");
 
+  // Calendar, signed in: connect Google Calendar (read-only), its events appear, can't be edited here.
+  await c.goto(`${CURL}#/calendar`);
+  await settle(c, 1000);
+  await c.getByRole("button", { name: "Calendar settings" }).click();
+  await c.getByRole("dialog").getByRole("button", { name: "Connect Google Calendar" }).click();
+  await settle(c, 800);
+  ok(calls.some((x) => x.path === "/functions/v1/google-auth" && x.body?.service === "calendar"), "Calendar: Google sign-in asks for the calendar service");
+  ok(await c.getByText("Google Calendar connected (read-only).").isVisible(), "Calendar: says Google Calendar connected (read-only)");
+  integrations.push({ id: "int-gcal", provider: "google_calendar", status: "connected", account_label: "Google Calendar", last_sync_at: new Date().toISOString(), last_error: null, settings: { calendars: ["remy@example.com"] } });
+  const gStart = new Date(); gStart.setHours(15, 45, 0, 0);
+  tables.events = new Map([["6e000000-0000-4000-8000-000000000001", { id: "6e000000-0000-4000-8000-000000000001", user_id: USER.id, client_updated_at: new Date().toISOString(), updated_at: new Date(Date.now() + ++tick).toISOString(), deleted: false, source: "google_calendar", external_id: "gcal:remy@example.com:abc", title: "Dentist appointment", starts_at: gStart.toISOString(), ends_at: new Date(gStart.getTime() + 45 * 60_000).toISOString(), all_day: false, location: "Main St", notes: null, calendar_name: "remy@example.com", url: "https://www.google.com/calendar/event?eid=abc", repeat: "none", repeat_until: null, reminder_minutes: null }]]);
+  await c.reload();
+  await settle(c, 2500);
+  await c.getByRole("button", { name: /Dentist appointment/ }).first().click();
+  const gd = await c.getByRole("dialog").innerText();
+  ok(gd.includes("Life Tracker can only read it") && !gd.includes("Save"), "Calendar: Google events open read-only with a link to Google Calendar");
+  await c.keyboard.press("Escape");
+
   // News, signed in: refresh is requested, stories grouped and labeled, every card links out.
   await c.goto(`${CURL}#/news`);
   await settle(c, 2000);
@@ -462,7 +482,7 @@ try {
     await h.clock.setFixedTime(new Date(2026, 10, 25, 8, 25));
     await h.goto(URL);
     await settle(h);
-    ok(await h.getByText("No accounts connected yet.").isVisible(), "live mode says nothing is connected");
+    ok(await h.getByText("Nothing connected yet.").isVisible(), "live mode says nothing is connected");
     ok(await h.getByText(/Not included \(not connected\)/).isVisible(), "live briefing lists unavailable sources");
     await h.getByRole("button", { name: "Try demo data" }).click();
     await settle(h, 900);
@@ -502,7 +522,7 @@ try {
     ok(!order.includes("At a glance"), "hidden section stays hidden");
     await h.getByRole("button", { name: "Turn off" }).click();
     await settle(h, 300);
-    ok(await h.getByText("No accounts connected yet.").isVisible(), "demo mode turns off");
+    ok(await h.getByText("Nothing connected yet.").isVisible(), "demo mode turns off");
     await ctx.close();
   }
 
@@ -821,6 +841,118 @@ try {
     await m.goto(URL);
     await settle(m, 800);
     ok((await m.locator("main").innerText()).includes("6,400"), "Home: steps today from typed entry");
+    await ctx.close();
+  }
+
+  console.log("\nCalendar (no cloud): events, repeats, reminders, .ics import");
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const m = await ctx.newPage();
+    watch(m, "calendar");
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const today = new Date();
+    await m.goto(`${URL}#/calendar`);
+    await settle(m);
+    ok((await m.getByRole("grid", { name: "Month" }).count()) === 1, "month grid shows");
+    await m.getByRole("button", { name: "Add", exact: true }).first().click();
+    const d = m.getByRole("dialog");
+    await d.getByRole("button", { name: "Save" }).click();
+    ok(await d.getByText("Give the event a name.").isVisible(), "event needs a name");
+    await d.getByLabel("Name").fill("Soccer practice");
+    await d.getByLabel("Date").fill(iso(today));
+    await d.getByLabel("Starts").fill("08:15");
+    await d.getByLabel("Ends").fill("09:30");
+    await d.getByLabel("Repeat").selectOption("weekly");
+    await d.getByLabel("Reminder").selectOption("60");
+    const va = await axe(m);
+    ok(va.length === 0, `event editor passes axe${va.length ? ": " + va.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
+    await d.getByRole("button", { name: "Save" }).click();
+    await settle(m, 400);
+    ok((await m.locator("main").innerText()).includes("Soccer practice"), "new event shows on its day");
+    await m.getByRole("radio", { name: "Day" }).click();
+    await settle(m, 200);
+    ok((await m.locator("main").innerText()).includes("Soccer practice"), "Day view includes morning events");
+    await m.getByRole("radio", { name: "Month" }).click();
+    await m.getByRole("button", { name: "Next month" }).click();
+    await settle(m, 200);
+    ok((await m.getByRole("region", { name: /^Today/ }).or(m.locator("section", { hasText: "Today ·" })).first().innerText()).includes("Soccer practice"), "selected day's list still works after paging to another month");
+    await m.getByRole("button", { name: "Today", exact: true }).click();
+    await m.getByRole("radio", { name: "Week" }).click();
+    await m.getByRole("button", { name: "Next week" }).click();
+    await settle(m, 300);
+    ok((await m.locator("main").innerText()).includes("Soccer practice"), "weekly event repeats next week");
+    // Import a calendar file (dates relative to today).
+    const ymd = (n) => iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n)).replace(/-/g, "");
+    const ics = ["BEGIN:VCALENDAR", "X-WR-CALNAME:School Events", "BEGIN:VEVENT", "UID:g1", "SUMMARY:Basketball game", `DTSTART:${ymd(2)}T190000`, `DTEND:${ymd(2)}T210000`, "LOCATION:Main Gym", "END:VEVENT", "BEGIN:VEVENT", "UID:b1", "SUMMARY:Winter Break", `DTSTART;VALUE=DATE:${ymd(3)}`, `DTEND;VALUE=DATE:${ymd(6)}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    await m.getByRole("button", { name: "Calendar settings" }).click();
+    await m.getByRole("dialog").getByRole("button", { name: "Import a .ics file" }).click();
+    await m.locator('input[type="file"]').setInputFiles({ name: "school.ics", mimeType: "text/calendar", buffer: Buffer.from(ics) });
+    await settle(m, 300);
+    ok((await m.getByRole("dialog").innerText()).includes("2 events found"), "calendar file is read and previewed");
+    await m.getByRole("button", { name: "Import 2 events" }).click();
+    await settle(m, 400);
+    await m.getByRole("radio", { name: "Week" }).click();
+    await m.getByRole("button", { name: "Today", exact: true }).click();
+    await settle(m, 300);
+    const wk = await m.locator("main").innerText();
+    ok(wk.includes("Basketball game") || (await m.getByRole("button", { name: "Next week" }).click().then(async () => (await m.locator("main").innerText()).includes("Basketball game"))), "imported events show on the calendar");
+    await m.getByRole("radio", { name: "Month" }).click();
+    await settle(m, 300);
+    const vm = await axe(m);
+    ok(vm.length === 0, `Calendar passes axe${vm.length ? ": " + vm.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
+    if (vm.length) for (const x of vm) for (const n of x.nodes.slice(0, 3)) console.log(`      ${x.id}: ${n.target.join(" ")} — ${n.failureSummary?.split("\n")[1]?.trim()}`);
+    if (SHOTS) await m.screenshot({ path: `${SHOTS}/desktop-calendar.png`, fullPage: true });
+    await ctx.close();
+  }
+
+  console.log("\nProductivity (no cloud): tasks, habits, goals");
+  {
+    const ctx = await browser.newContext({ ...devices["iPhone 15"] });
+    const m = await ctx.newPage();
+    watch(m, "productivity");
+    await m.goto(`${URL}#/productivity`);
+    await settle(m);
+    await m.getByLabel("New task").fill("Buy poster board");
+    await m.getByRole("button", { name: "Add", exact: true }).click();
+    await m.getByLabel("New task").fill("Call coach");
+    await m.getByRole("button", { name: "Add", exact: true }).click();
+    await settle(m, 300);
+    ok((await m.locator("main").innerText()).includes("Today: 0 of 2 done."), "tasks due today are counted");
+    await m.getByRole("checkbox", { name: "Mark done: Buy poster board" }).click();
+    await settle(m, 300);
+    ok((await m.locator("main").innerText()).includes("Today: 1 of 2 done."), "checking a task off counts it");
+    ok((await m.locator("figure[role=img]").count()) >= 1, "tasks-per-week chart renders");
+    await m.getByRole("radio", { name: "Habits" }).click();
+    await m.getByRole("button", { name: "New habit" }).click();
+    await m.getByRole("dialog").getByLabel("Habit").fill("Read 20 minutes");
+    await m.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await settle(m, 300);
+    await m.getByRole("button", { name: "Mark done" }).click();
+    await settle(m, 400);
+    const hb = await m.locator("main").innerText();
+    ok(hb.includes("Done today") && /1\s*day streak/.test(hb), "habit check-in starts a streak");
+    await m.getByRole("radio", { name: "Goals" }).click();
+    await m.getByRole("button", { name: "New goal" }).click();
+    const g = m.getByRole("dialog");
+    await g.getByLabel("Goal").fill("Read 12 books");
+    await g.getByLabel("Target").fill("12");
+    await g.getByLabel("Unit (optional)").fill("books");
+    await g.getByRole("button", { name: "Save" }).click();
+    await settle(m, 300);
+    await m.getByRole("button", { name: "Add progress" }).click();
+    await m.getByRole("dialog").getByLabel("Amount (books)").fill("3");
+    await m.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
+    await settle(m, 400);
+    ok((await m.locator("main").innerText()).includes("3 of 12 books"), "goal progress adds up");
+    const vp = await axe(m);
+    ok(vp.length === 0, `Productivity passes axe${vp.length ? ": " + vp.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
+    if (vp.length) for (const x of vp) for (const n of x.nodes.slice(0, 3)) console.log(`      ${x.id}: ${n.target.join(" ")} — ${n.failureSummary?.split("\n")[1]?.trim()}`);
+    if (SHOTS) await m.screenshot({ path: `${SHOTS}/phone-productivity.png`, fullPage: true });
+    await m.goto(URL);
+    await settle(m, 800);
+    const home = await m.locator("main").innerText();
+    ok(/Tasks done\s*1\s[\s\S]{0,6}of 2/.test(home), "Home: tasks done today (1 of 2)");
+    ok(home.includes("Call coach"), "Home: open tasks in the briefing");
     await ctx.close();
   }
 

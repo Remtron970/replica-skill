@@ -25,7 +25,7 @@ logged in with `supabase login`, then from the `life-tracker` folder:
 
 ```bash
 supabase link --project-ref YOUR-PROJECT-REF
-supabase functions deploy school-sync school-connect-canvas google-auth email-sync email-summarize
+supabase functions deploy school-sync school-connect-canvas google-auth email-sync email-summarize calendar-sync
 ```
 
 Then add these **Edge Function secrets** (Supabase → Edge Functions → Secrets, or

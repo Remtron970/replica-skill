@@ -23,6 +23,7 @@ describe("parsePrefs", () => {
       email: { ai: false, retentionDays: 14 },
       health: { units: "metric", stepGoal: 10000, trackWeight: true },
       news: { location: { label: "Grand Junction, Colorado", lat: 39.0639, lon: -108.5506, country: "US", regionKey: "us-colorado-grand-junction", query: '"Grand Junction" Colorado', timezone: "America/Denver" }, tempUnit: "c", hidden: ["sports"], muted: ["Example Outlet"] },
+      calendar: { weekStartsOn: 1, showClasses: false, showAssignments: true, showTasks: false, view: "week" },
       updatedAt: 1_700_000_000_000,
     };
     expect(parsePrefs(JSON.stringify(p))).toEqual(p);

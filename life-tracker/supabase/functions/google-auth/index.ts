@@ -1,8 +1,9 @@
-// Google connections (OAuth 2.0, read-only scopes) for Classroom and Gmail.
-//   POST /functions/v1/google-auth  { service: "classroom" | "gmail" }  → { url } to send the user to Google
+// Google connections (OAuth 2.0, read-only scopes) for Classroom, Gmail and Calendar.
+//   POST /functions/v1/google-auth  { service: "classroom" | "gmail" | "calendar" }  → { url } to send the user to Google
 //   GET  /functions/v1/google-auth?code&state  ← Google redirects here; stores the refresh token
 //        encrypted, runs a first sync, and sends the user back to the app.
 import { cors, env, json, requireUser, serviceClient, tokenKey } from "../_shared/http.ts";
+import { CALENDAR_SCOPES, runCalendarSync } from "../_shared/calendar/google.ts";
 import { aiFor } from "../_shared/email/aiClient.ts";
 import { runEmailSync } from "../_shared/email/runEmailSync.ts";
 import { CLASSROOM_SCOPES } from "../_shared/school/classroom.ts";
@@ -12,13 +13,18 @@ import { signState, verifyState } from "../_shared/state.ts";
 const SERVICES = {
   classroom: { provider: "google_classroom", scopes: CLASSROOM_SCOPES, label: "Google Classroom", back: "school" },
   gmail: { provider: "gmail", scopes: ["https://www.googleapis.com/auth/gmail.readonly"], label: "Gmail", back: "email" },
+  calendar: { provider: "google_calendar", scopes: CALENDAR_SCOPES, label: "Google Calendar", back: "calendar" },
 } as const;
 type Service = keyof typeof SERVICES;
 
 const callbackUrl = () => `${env("SUPABASE_URL")}/functions/v1/google-auth`;
 const appUrl = () => env("APP_URL").split(",")[0].trim().replace(/\/+$/, "");
-const back = (service: Service | null, result: string) =>
-  Response.redirect(`${appUrl()}/#/${service === "gmail" ? "email" : "settings"}?${service === "gmail" ? "gmail" : "school"}=${encodeURIComponent(result)}`, 302);
+const RETURN: Record<Service, [string, string]> = { classroom: ["settings", "school"], gmail: ["email", "gmail"], calendar: ["calendar", "gcal"] };
+const back = (service: Service | null, result: string) => {
+  const [page, param] = RETURN[service ?? "classroom"];
+  return Response.redirect(`${appUrl()}/#/${page}?${param}=${encodeURIComponent(result)}`, 302);
+};
+const isService = (s: unknown): s is Service => s === "classroom" || s === "gmail" || s === "calendar";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
@@ -28,7 +34,7 @@ Deno.serve(async (req) => {
     const user = await requireUser(req);
     if (!user) return json(req, 401, { error: "Sign in first" });
     const body = await req.json().catch(() => ({}));
-    const service: Service = body?.service === "gmail" ? "gmail" : "classroom";
+    const service: Service = isService(body?.service) ? body.service : "classroom";
     const state = await signState(env("TOKEN_ENCRYPTION_KEY"), `${user.id}~${service}`);
     const auth = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     auth.search = new URLSearchParams({
@@ -47,7 +53,7 @@ Deno.serve(async (req) => {
   // Callback from Google.
   const subject = await verifyState(env("TOKEN_ENCRYPTION_KEY"), url.searchParams.get("state") ?? "");
   const [userId, svc] = (subject ?? "").split("~");
-  const service: Service | null = svc === "gmail" || svc === "classroom" ? svc : subject ? "classroom" : null;
+  const service: Service | null = isService(svc) ? svc : subject ? "classroom" : null;
   if (url.searchParams.get("error")) {
     const e = url.searchParams.get("error");
     return back(service, e === "access_denied" ? "cancelled" : e === "admin_policy_enforced" || e === "org_internal" ? "blocked" : "error");
@@ -91,7 +97,9 @@ Deno.serve(async (req) => {
   await saveSecret(db, key, integration.id, tokens.refresh_token);
   const google = { clientId: env("GOOGLE_CLIENT_ID"), clientSecret: env("GOOGLE_CLIENT_SECRET") };
   try {
-    if (service === "gmail") {
+    if (service === "calendar") {
+      await runCalendarSync(integration, { db, key, fetch, google });
+    } else if (service === "gmail") {
       const { data: profile } = await db.from("profiles").select("timezone, email_settings").eq("id", userId).single();
       await runEmailSync(integration, { db, key, fetch, google, ai: aiFor(profile?.email_settings), timezone: profile?.timezone ?? "UTC", retentionDays: profile?.email_settings?.retentionDays });
     } else {

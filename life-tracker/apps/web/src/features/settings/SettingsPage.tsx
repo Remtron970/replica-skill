@@ -10,7 +10,6 @@ import { SchoolConnections } from "./SchoolConnections";
 import { MAX_PINS, usePrefs, type ThemePref } from "../../lib/prefs";
 
 const COMING = [
-  ["Calendar connections", 9],
   ["AI privacy controls", 10],
   ["Notification preferences", 11],
 ] as const;

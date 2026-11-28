@@ -45,9 +45,9 @@ export async function getJson(f: typeof fetch, url: string, token: string) {
   if (res.status === 403) {
     const body = await res.text();
     if (/admin|domain|policy|disabled/i.test(body)) throw new SyncError("Your school has blocked this connection for student accounts.", "blocked");
-    throw new SyncError("The school platform refused access (403).", "error");
+    throw new SyncError("The service refused access (403).", "error");
   }
-  if (!res.ok) throw new SyncError(`The school platform returned an error (${res.status}).`, "error");
+  if (!res.ok) throw new SyncError(`The service returned an error (${res.status}).`, "error");
   return { data: await res.json(), link: res.headers.get("link") };
 }
 
@@ -63,7 +63,7 @@ export async function refreshGoogleToken(f: typeof fetch, creds: { clientId: str
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: creds.clientId, client_secret: creds.clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
   });
-  if (res.status === 400 || res.status === 401) throw new SyncError("Google access expired or was revoked. Reconnect Google Classroom.", "expired");
+  if (res.status === 400 || res.status === 401) throw new SyncError("Google access expired or was revoked. Reconnect it in Life Tracker.", "expired");
   if (!res.ok) throw new SyncError(`Google sign-in service error (${res.status}).`, "error");
   const j = (await res.json()) as { access_token?: string };
   if (!j.access_token) throw new SyncError("Google didn't return an access token.", "error");

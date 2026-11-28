@@ -261,4 +261,8 @@ life-tracker/
 | 2026-11-28 | Weather and NWS alerts fetched directly by the app; headlines through `news-refresh` into a shared cache | Weather needs no key and works signed-out; news keys stay server-side and each place refreshes at most every 30 min for everyone |
 | 2026-11-28 | Free RSS (BBC, NPR, Google News city search) always on; Guardian and GNews keys optional | News works as soon as the function is deployed; keys add coverage |
 | 2026-11-28 | Story grouping and Breaking/Developing labels computed in the app from the cached articles | Labels follow what the user actually sees (e.g. after hiding an outlet) and need no extra tables |
+| 2026-11-29 | Calendar = one merged view computed in the app (events + classes + assignment due dates + dated tasks) | No duplicate copies of classes/assignments; hiding a source is a display setting |
+| 2026-11-29 | Repeats: simple rules for typed events, expanded at display time; Google and .ics repeats stored expanded | Editing a series stays simple; imported rules can't drift from their source |
+| 2026-11-29 | All-day events stored as UTC-midnight dates | The same dates on every device and in every time zone |
+| 2026-11-29 | Habit check-in id derived from habit + day | Two offline devices checking in the same day update one row instead of double-counting |
 | 2026-11-27 | PowerSchool / Infinite Campus via copy-paste import | No student-authorized API exists; avoids asking for school passwords |

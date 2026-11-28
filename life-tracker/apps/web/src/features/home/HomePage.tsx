@@ -48,6 +48,7 @@ import { localDate } from "../academics/grades";
 import { mergeDays, summarize, thisWeek } from "../health/stats";
 import type { HealthDay } from "../health/types";
 import { feed, groupStories } from "../news/newsLogic";
+import { occurrences } from "../calendar/recurrence";
 import { useNews, useWeather } from "../news/useNews";
 import { describeCode } from "../news/weather";
 import {
@@ -73,6 +74,19 @@ export function HomePage() {
   const assignments = useCollection(store.assignments);
   const emails = useCollection(store.emails);
   const healthRows = useCollection(store.health);
+  const calEvents = useCollection(store.events);
+  const taskRows = useCollection(store.tasks);
+  const habitRows = useCollection(store.habits);
+  const upcoming = useMemo(() => {
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const to = new Date(from.getTime() + 8 * 86_400_000);
+    return calEvents.flatMap((e) => occurrences(e, from, to)).map((o) => ({ id: o.key, title: o.event.title, startsAt: o.start, location: o.event.location ?? undefined })).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  }, [calEvents, now]);
+  const taskSummary = useMemo(() => {
+    const today = localDate(now);
+    const dueToday = taskRows.filter((t) => t.dueOn === today);
+    return { done: dueToday.filter((t) => t.doneAt).length, total: dueToday.length, today: dueToday.filter((t) => !t.doneAt).map((t) => t.title), overdue: taskRows.filter((t) => !t.doneAt && t.dueOn && t.dueOn < today).map((t) => t.title) };
+  }, [taskRows, now]);
   const newsFeed = useNews({ autoRefresh: false });
   const wx = useWeather();
   const newsItems = useMemo(
@@ -103,11 +117,14 @@ export function HomePage() {
               emails,
               steps: stepsFor(healthRows, now),
               news: newsItems,
+              events: upcoming,
+              tasks: taskSummary,
+              hasProductivity: taskRows.length > 0 || habitRows.length > 0,
               weather: homeWeather,
             },
             now,
           ),
-    [prefs.demo, now, academics, schedule, assignments, emails, healthRows, newsItems, homeWeather],
+    [prefs.demo, now, academics, schedule, assignments, emails, healthRows, newsItems, homeWeather, upcoming, taskSummary, taskRows.length, habitRows.length],
   );
   const [customizing, setCustomizing] = useState(false);
 
@@ -205,8 +222,8 @@ function ModeBanner({ demo, onToggle }: { demo: boolean; onToggle: () => void })
       <Info size={18} className="mt-0.5 shrink-0 text-brand-ink" aria-hidden />
       <div className="min-w-0 flex-1">
         <p>
-          <strong>No accounts connected yet.</strong> Add your classes in Academics to see your GPA here. Email, health and news connections
-          arrive in Phases 6–8. You can also preview Home with sample data.
+          <strong>Nothing connected yet.</strong> Add classes in Academics, connect email, health or news, or add tasks and events — Home fills in as you go.
+          You can also preview Home with sample data.
           {!prefs.name && (
             <>
               {" "}

@@ -106,3 +106,17 @@ describe("live mode with news and weather", () => {
     expect(b.sections.find((s) => s.title === "News")?.lines).toContain("Breaking: Summit talks (BBC News +2)");
   });
 });
+
+describe("live mode with calendar and tasks", () => {
+  const now = new Date(2026, 11, 1, 7, 0);
+  const d = liveData({ summaries: [], items: [], gpa: null, average: null, events: [{ id: "e1", title: "Dentist", startsAt: new Date(2026, 11, 1, 15, 45) }, { id: "e2", title: "Game", startsAt: new Date(2026, 11, 5, 18) }], tasks: { done: 1, total: 3, today: ["Buy poster board", "Call coach"], overdue: ["Return library book"] }, hasProductivity: true }, now);
+  it("events and tasks reach stats, Important and the briefing", () => {
+    expect(computeStats(d, now)).toMatchObject({ upcomingEvents: 2, tasksDone: { done: 1, total: 3 } });
+    expect(importantItems(d, now).find((i) => i.kind === "event")).toMatchObject({ title: "Dentist", to: "/calendar" });
+    const b = buildBriefing(d, now);
+    expect(b.sections.find((s) => s.title === "Tasks")?.lines).toEqual(["Overdue: Return library book", "Buy poster board", "Call coach"]);
+    expect(b.priorities).toContain("Catch up: Return library book");
+    expect(b.summary).toContain("Still to do today: Buy poster board, Call coach. 1 task overdue.");
+    expect(b.sections.find((s) => s.title === "Coming up")?.lines[0]).toMatch(/^Dentist — today at/);
+  });
+});
