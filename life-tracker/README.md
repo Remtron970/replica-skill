@@ -20,7 +20,8 @@ and desktop browsers.
 | 8. News & weather | ✅ Complete — weather and alerts work now; headlines waiting for the news function |
 | 9. Calendar & productivity | ✅ Complete — Google Calendar waiting for setup; everything else works now |
 | 10. AI assistant | ✅ Complete — waiting for the Anthropic key and `ai-chat` deploy |
-| 11–12 | Not started |
+| 11. Smart automation | ✅ Complete — in-app alerts work now; phone notifications waiting for keys + cron |
+| 12 | Not started |
 
 ## Documentation
 - [Architecture](docs/ARCHITECTURE.md) — stack, system design, security, offline, AI
@@ -29,7 +30,7 @@ and desktop browsers.
 - [Design system](docs/DESIGN_SYSTEM.md) — brand, colors, type, motion, components
 - [Roadmap](docs/ROADMAP.md) — the 12 phases and their acceptance criteria
 - [Setup checklist](docs/SETUP_CHECKLIST.md) — accounts and keys, by phase
-- [Set up cloud sync (Supabase)](docs/SETUP_SUPABASE.md) · [Connect your school](docs/SETUP_SCHOOL.md) · [Email recap](docs/SETUP_EMAIL.md) · [Health from iPhone](docs/SETUP_HEALTH.md) · [News & weather](docs/SETUP_NEWS.md) · [Calendar & productivity](docs/SETUP_CALENDAR.md) · [AI assistant](docs/SETUP_AI.md) · [Deploy & install on iPhone](docs/DEPLOY.md)
+- [Set up cloud sync (Supabase)](docs/SETUP_SUPABASE.md) · [Connect your school](docs/SETUP_SCHOOL.md) · [Email recap](docs/SETUP_EMAIL.md) · [Health from iPhone](docs/SETUP_HEALTH.md) · [News & weather](docs/SETUP_NEWS.md) · [Calendar & productivity](docs/SETUP_CALENDAR.md) · [AI assistant](docs/SETUP_AI.md) · [Notifications](docs/SETUP_NOTIFICATIONS.md) · [Deploy & install on iPhone](docs/DEPLOY.md)
 - [Progress log](PROGRESS.md)
 
 ## Run the preview app

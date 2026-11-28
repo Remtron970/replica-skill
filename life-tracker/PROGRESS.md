@@ -418,3 +418,70 @@ Your city: Grand Junction, Colorado (you pick it once in the app; it isn't hard-
 
 **Next step:** Phase 11 — Smart automation (briefings, weekly recap,
 notifications).
+
+## Phase 11 — Smart automation (2026-12-01)
+
+**Completed**
+- **Notification engine:**
+  - Scheduled: morning briefing (default 7 AM), weekly recap (default Sunday
+    6 PM), assignment deadlines (default 1 day before, plus each assignment's
+    own reminder), next class (default 5 min before), calendar event reminders.
+  - Detected: important email (grouped when several arrive at once), breaking
+    news (at most 1 every 3 h) and weather warnings.
+  - Quiet hours (default 10 PM–7 AM, across midnight) send alerts silently to
+    the list, except weather warnings if allowed. Hourly limit (default 6).
+    Anything missed while the app was closed is added quietly, never as a burst.
+- **Notification list:** bell in the sidebar, on Home and in More; unread count;
+  "delivered quietly" labels; mark read, clear. Kept on the device for 14 days.
+- **Briefing page:** the full daily briefing and a weekly recap (grades,
+  assignment completion, email, steps vs. the week before, tasks and habits).
+  It lists what isn't set up instead of inventing numbers. "Not connected"
+  items now link to where to set them up.
+- **Phone notifications (Web Push):**
+  - Turn on per device in Settings, then Send a test.
+  - The app uploads the next 36 hours of reminders; the `push-send` job (every
+    minute) sends them even when Life Tracker is closed.
+  - Encryption and sender identity are built with Web Crypto and checked
+    against the RFC 8291 example.
+  - Reminders already shown in the app aren't sent again; dead devices are
+    removed.
+- **Settings → Notifications:** every kind on/off, times, lead times, quiet
+  hours, hourly limit.
+
+**Verified**
+- **Unit: 327 tests.**
+  - Engine timing and windows, also in Mountain Time.
+  - Quiet hours and limits.
+  - Weekly recap.
+  - Web Push encryption, byte for byte with RFC 8291.
+  - VAPID signatures verify.
+  - Sending: once only, limits, dead devices.
+  - What gets uploaded.
+- **Database:**
+  - Devices register only through the server and their keys stay hidden.
+  - A shared device follows whoever is signed in.
+  - Only in-app links can be scheduled.
+- **End-to-end: 236 checks.**
+  - An event reminder pops up on time.
+  - A late-night deadline goes quietly to the list.
+  - The bell count, settings and Briefing pages work.
+  - Accessibility scans pass.
+
+**Fixed along the way**
+- "Phase N" labels on Home's stats and briefing were replaced with set-up links.
+- The Notifications link's screen-reader label now matches its visible text.
+
+**Not verified yet (needs your setup)**
+- Real phone notifications: keys, two functions, the cron job and an installed
+  iPhone app (docs/SETUP_NOTIFICATIONS.md). Push to Apple's and Google's push
+  services can't be tested from here.
+
+**Known limits**
+- A briefing notification is written when the app last updated the schedule,
+  so it may miss mail that arrived overnight.
+- Email, news and weather alerts need the app open, because there is no
+  server-side background syncing.
+- End-to-end tests reload pages after jumping the test clock hours ahead, which
+  freezes page transitions in the test browser only.
+
+**Next step:** Phase 12 — Final testing & deployment.

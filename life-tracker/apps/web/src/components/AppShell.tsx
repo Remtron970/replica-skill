@@ -85,7 +85,6 @@ function NotificationsLink() {
   return (
     <NavLink
       to="/notifications"
-      aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
       className={({ isActive }) =>
         `relative flex items-center justify-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium lg:justify-start ${isActive ? "bg-brand-soft text-brand-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`
       }
@@ -94,7 +93,8 @@ function NotificationsLink() {
         <Bell size={19} strokeWidth={2.1} aria-hidden />
         {unread > 0 && <span className="absolute -top-1.5 -right-2 min-w-[16px] rounded-full bg-accent-red px-1 text-center text-[10px] leading-4 font-bold text-white" aria-hidden>{unread > 9 ? "9+" : unread}</span>}
       </span>
-      <span className="hidden lg:inline">Notifications</span>
+      <span className="sr-only lg:not-sr-only">Notifications</span>
+      {unread > 0 && <span className="sr-only">, {unread} unread</span>}
     </NavLink>
   );
 }

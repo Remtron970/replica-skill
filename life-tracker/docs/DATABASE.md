@@ -6,8 +6,8 @@
 > `integration_tokens`, `sync_runs`, `day_types`, `schedule_blocks`,
 > `schedule_exceptions`, `assignments`, `emails`, `health_daily`, `weight_entries`,
 > `health_ingest_tokens`, `news_regions`, `news_articles`, `events`, `tasks`, `habits`, `habit_logs`,
-> `goals`, `goal_entries`, `ai_usage` (and `profiles.schedule_settings`, `profiles.email_settings`,
-> `profiles.health_settings`, `profiles.news_settings`, `profiles.calendar_settings`, `profiles.ai_settings`). The rest of this document is the plan for
+> `goals`, `goal_entries`, `ai_usage`, `push_subscriptions`, `scheduled_notifications` (and `profiles.schedule_settings`, `profiles.email_settings`,
+> `profiles.health_settings`, `profiles.news_settings`, `profiles.calendar_settings`, `profiles.ai_settings`, `profiles.notification_settings`). The rest of this document is the plan for
 > later phases.
 >
 > **Sync model** (all synced tables): `id` is created on the device so records
@@ -104,6 +104,7 @@ unweighted = Σ(points×credits)/Σcredits; weighted adds `weight_bonus`
 | `goal_entries` (built) | user_id, goal_id, day, amount, note — progress history for charts |
 
 ## Automation & AI
+> Built in Phase 11: `push_subscriptions` (one row per device: push address + keys, registered only through `register_push_subscription()`; the app can see that a device exists but not its keys) and `scheduled_notifications` (upcoming reminders the app uploads: key, kind, fire_at, title, body, in-app url; `sent_at`/`via` = push, app or skipped). The notification list lives on each device.
 > Built in Phase 10: `ai_usage` (user_id, day, requests — daily cap via `ai_count_request()`, server only). Conversations are **not** stored on the server (device only); `ai_messages` below was the earlier plan.
 
 | Table | Key columns |

@@ -194,10 +194,31 @@ used for "today", class countdowns and the 7 AM briefing.
 
 ---
 
-## 8. Automation & notifications
+## 8. Automation & notifications — built in Phase 11
 
-| Job | Schedule (pg_cron) | Function |
-|---|---|---|
+What's actually built differs from the original plan of server jobs for everything.
+Syncing (school, Gmail, Google Calendar, news) still runs **when the app is opened**
+(at most every 30 min), not on a server schedule.
+
+- **Engine** (`apps/web/src/features/notify/engine.ts`, pure):
+  - Scheduled alerts: morning briefing, weekly recap, deadlines (N hours before,
+    plus each assignment's own reminder), next class, and calendar event reminders.
+  - Detected alerts: important email, breaking news (at most 1 every 3 h) and
+    weather warnings.
+  - `decide()` applies quiet hours (crossing midnight; urgent weather may pass),
+    the hourly limit, and silent catch-up for anything missed while closed.
+- **In the app:** a runner checks every 30 s and when the app comes back to the
+  foreground. Each alert shows as a pop-up and/or goes into the notification
+  list, which is stored on the device for 14 days.
+- **Phone notifications:** the app uploads the next 36 h of scheduled reminders
+  (`scheduled_notifications`, without those in quiet hours). The `push-send`
+  Edge Function runs every minute via pg_cron + pg_net and sends due ones with
+  Web Push (RFC 8291/8292) to `push_subscriptions`. Reminders the open app
+  already showed are marked `via = app` and aren't sent again.
+- **Not built:** server-side background syncing, so email, news and weather
+  alerts can't reach a closed app; APNs needs the native shell.
+
+---|---|---|
 | School sync (Classroom/Canvas) | every 60 min, 6 AM–11 PM local | `sync-classroom`, `sync-canvas` |
 | Gmail sync | every 30 min | `sync-gmail` → `ai-summarize-email` for new mail |
 | Google Calendar sync | every 30 min | `sync-gcal` |
@@ -271,4 +292,8 @@ life-tracker/
 | 2026-11-30 | AI conversations stored on the device only (not in `ai_messages`) | Private by default; the server keeps only a daily request count for spend limits |
 | 2026-11-30 | AI model `claude-opus-5-5` at effort `medium`, server-side refusal fallbacks, prompt caching of the fixed instructions + tools; `AI_MODEL`/`AI_EFFORT` secrets to change | Best answers for cross-section questions by default; cost control is the user's choice |
 | 2026-11-30 | Per-section AI access, health off by default; read-only tools | Matches "access only to information I have authorized"; the assistant can't take actions |
+| 2026-12-01 | One notification engine in the app; the app uploads the next 36 h of scheduled reminders and a 1-minute `push-send` job delivers them | Phone notifications without copying the schedule/calendar logic to the server; the server needs no access to grades or email |
+| 2026-12-01 | Web Push encryption (RFC 8291) and VAPID (RFC 8292) written with Web Crypto, checked against the RFC's test vector | No third-party push library in the Edge Function |
+| 2026-12-01 | Quiet hours and hourly limits send alerts silently to the list instead of dropping them | Nothing is lost; urgent weather warnings can still break through |
+| 2026-12-01 | Briefings and weekly recap built from the user's data with fixed wording (not AI) | Can never mention data the app doesn't have; works without an AI key |
 | 2026-11-27 | PowerSchool / Infinite Campus via copy-paste import | No student-authorized API exists; avoids asking for school passwords |

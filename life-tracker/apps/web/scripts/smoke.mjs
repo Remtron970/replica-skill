@@ -1029,7 +1029,7 @@ try {
     await m.clock.setSystemTime(new Date(2026, 11, 1, 14, 5, 10));
     await m.waitForTimeout(32_000);
     ok(await m.getByText("Starts today at 2:20 PM").first().isVisible(), "event reminder pops up at its time while the app is open");
-    ok((await m.getByRole("link", { name: /Notifications, 1 unread/ }).count()) >= 1, "unread count shows on the bell");
+    ok((await m.getByRole("link", { name: /Notifications\s*, 1 unread/ }).count()) >= 1, "unread count shows on the bell");
     await m.goto(`${URL}#/notifications`);
     await m.reload(); // see the note in the schedule walkthrough about the jumped test clock
     await m.getByRole("heading", { name: "Notifications", level: 1 }).waitFor({ timeout: 8000 });
@@ -1041,16 +1041,20 @@ try {
     await m.getByRole("button", { name: "Mark all read" }).click();
     ok((await m.getByRole("link", { name: "Notifications", exact: true }).count()) >= 1, "mark all read clears the count");
     await m.goto(`${URL}#/settings#notifications`);
-    await settle(m, 500);
+    await m.reload();
+    await m.locator("#notifications").waitFor({ timeout: 8000 });
+    await settle(m, 300);
     const st = await m.locator("#notifications").innerText();
     ok(st.includes("Phone notifications need cloud sync."), "settings explain phone notifications need cloud sync");
-    await m.getByRole("switch", { name: "Quiet hours" }).click();
-    ok((await m.getByLabel("From").isDisabled()) && (await m.getByRole("switch", { name: "Quiet hours" }).getAttribute("aria-checked")) === "false", "quiet hours can be turned off");
+    await m.getByRole("switch", { name: "Quiet hours", exact: true }).click();
+    ok((await m.getByLabel("From").isDisabled()) && (await m.getByRole("switch", { name: "Quiet hours", exact: true }).getAttribute("aria-checked")) === "false", "quiet hours can be turned off");
     const vs = await axe(m);
     ok(vs.length === 0, `Notification settings pass axe${vs.length ? ": " + vs.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
     if (vs.length) for (const x of vs) for (const n of x.nodes.slice(0, 3)) console.log(`      ${x.id}: ${n.target.join(" ")} — ${n.failureSummary?.split("\n")[1]?.trim()}`);
     await m.goto(`${URL}#/briefing?view=week`);
-    await settle(m, 500);
+    await m.reload();
+    await m.getByRole("heading", { name: "Briefing", level: 1 }).waitFor({ timeout: 8000 });
+    await settle(m, 300);
     const wk = await m.locator("main").innerText();
     ok(wk.includes("Weekly recap") && wk.includes("Unavailable data") && wk.includes("Grades"), "weekly recap lists what isn't set up instead of inventing numbers");
     await m.getByRole("radio", { name: "Today" }).click();

@@ -25,6 +25,7 @@ Run each file in `life-tracker/supabase/migrations/` **in order** (oldest first)
 7. `20261128000000_news.sql` — news cache and news settings
 8. `20261129000000_calendar_productivity.sql` — events, tasks, habits, goals
 9. `20261130000000_ai.sql` — AI daily request count and AI access settings
+10. `20261201000000_notifications.sql` — phone notification devices and scheduled reminders
 
 For each: **SQL Editor → New query**, paste the whole file, **Run**, and check it
 says "Success". (With the Supabase CLI you can instead run `supabase link` and
