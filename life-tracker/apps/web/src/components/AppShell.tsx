@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { Bell, Ellipsis } from "lucide-react";
-import { cloneElement, useEffect, useState } from "react";
+import { Suspense, cloneElement, lazy, useEffect, useState } from "react";
 import { NavLink, useLocation, useOutlet } from "react-router-dom";
 import { GROUP_ORDER, SECTIONS, SECTION_BY_ID, type Section } from "../app/sections";
 import { pageVariants, spring } from "../lib/motion";
@@ -8,10 +8,11 @@ import { usePrefs } from "../lib/prefs";
 import { Logo, Wordmark } from "./Brand";
 import { Sheet } from "./ui";
 import { UpdatePrompt } from "./UpdatePrompt";
-import { NotificationRunner } from "../features/notify/Runner";
 import { useCenter } from "../features/notify/center";
 
 const IS_PREVIEW = import.meta.env.VITE_PREVIEW === "1";
+// Background reminders load right after the first screen, not before it.
+const NotificationRunner = lazy(() => import("../features/notify/Runner").then((m) => ({ default: m.NotificationRunner })));
 
 /** Desktop sidebar (≥1024px), tablet icon rail (768–1023px), phone bottom bar (<768px). */
 export function AppShell() {
@@ -39,17 +40,19 @@ export function AppShell() {
       <Sidebar />
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 pt-safe pb-28 outline-none md:pb-10">
         <div className="mx-auto w-full max-w-5xl px-4 pt-5 md:px-8 md:pt-8">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={location.pathname} variants={pageVariants} initial="initial" animate="enter" exit="exit">
-              {outlet && cloneElement(outlet)}
-            </motion.div>
-          </AnimatePresence>
+          {/* Each screen fades in. There's no exit animation: waiting for one could leave
+              the app stuck on the old screen when switching quickly. */}
+          <motion.div key={location.pathname} variants={pageVariants} initial="initial" animate="enter">
+            {outlet && cloneElement(outlet)}
+          </motion.div>
         </div>
       </main>
       <TabBar onMore={() => setMoreOpen(true)} moreOpen={moreOpen} />
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
       {!IS_PREVIEW && <UpdatePrompt />}
-      <NotificationRunner />
+      <Suspense fallback={null}>
+        <NotificationRunner />
+      </Suspense>
     </div>
   );
 }

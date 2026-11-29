@@ -485,3 +485,56 @@ notifications).
   freezes page transitions in the test browser only.
 
 **Next step:** Phase 12 — Final testing & deployment.
+
+## Phase 12 — Final testing & deployment (2026-11-29)
+
+**Completed**
+- **Full end-to-end pass:**
+  - Every screen on phone and desktop, in light and dark mode, with
+    accessibility scans.
+  - Every section's forms, buttons, charts and calculations, sign-in, cloud
+    sync, offline use and notifications.
+  - New: every screen runs under the production security policy, unknown
+    addresses show "Page not found", and a screen that fails to load shows
+    "Life Tracker was updated — Reload" with navigation still working.
+- **Performance:**
+  - Settings and the background notification checker now load on demand.
+  - Libraries are split into separately cached files.
+  - Size budget added (`npm run budget`): first screen 197 KB of 210 KB
+    (compressed).
+  - Measured on a throttled phone (4× slower CPU, slow 4G): Home first
+    appears at about 1.9 s and is ready at about 2.1 s. Repeat visits from the
+    offline cache take about 0.5 s (`npm run perf`).
+- **Error handling:**
+  - A friendly error screen per page, with Reload, Home and technical details.
+  - A special message for an outdated open copy after an update.
+- **Security review** (docs/SECURITY.md):
+  - Database-wide check under Supabase's default grants: every table has
+    privacy rules, and signed-out visitors have no access.
+  - Secrets scan of the built app.
+  - Strict security headers for Vercel, Netlify and Cloudflare.
+  - The scheduler's secret is compared in constant time.
+  - The theme script moved out of `index.html` so no inline scripts are needed.
+- **Deployment:** `vercel.json`, `netlify.toml` and `public/_headers`.
+  GitHub Actions runs type checks, unit tests (also in Mountain Time), the
+  build, size budget, secrets scan, database tests and end-to-end tests on
+  every push.
+- **Docs:** a complete install guide (`docs/INSTALL.md`) covering every part
+  in order, all secrets at a glance, and deploying all functions at once.
+
+**Bugs found and fixed in this phase**
+- **Google Calendar could never finish connecting.** The sign-in check only
+  knew Classroom and Gmail. Added a test for all three services, and confirmed
+  it fails without the fix.
+- **Switching screens quickly could leave the app stuck** on the old screen
+  (the page exit animation). Removed the exit animation; quick switching is now
+  tested.
+
+**Verified**
+- Unit: 328 tests. Database: all checks (including the new security checks).
+- End-to-end: 244 checks. Size budget and secrets scan pass.
+
+**Not verified (needs your accounts)**
+- The production deploy itself, and every connection marked "waiting for
+  setup" above: Supabase, Google, Canvas, Anthropic, push services and a real
+  iPhone. The install guide walks through each one.

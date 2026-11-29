@@ -12,3 +12,9 @@ $$;
 grant usage on schema auth to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
+
+-- Like a real Supabase project: new tables and functions in public are granted to
+-- the app's roles by default, so migrations must revoke what shouldn't be open.
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on sequences to anon, authenticated;
+alter default privileges in schema public grant execute on functions to anon, authenticated;

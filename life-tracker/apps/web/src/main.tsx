@@ -2,12 +2,10 @@ import { MotionConfig } from "motion/react";
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { Link, RouterProvider, createBrowserRouter, createHashRouter, createMemoryRouter, type RouteObject } from "react-router-dom";
-import { SECTIONS } from "./app/sections";
 import { AppShell } from "./components/AppShell";
+import { RouteError } from "./components/RouteError";
 import { SkeletonCard, ToastProvider } from "./components/ui";
 import { HomePage } from "./features/home/HomePage";
-import { SectionPage } from "./features/section/SectionPage";
-import { SettingsPage } from "./features/settings/SettingsPage";
 import { AuthProvider } from "./lib/auth";
 import { PrefsProvider } from "./lib/prefs";
 import { StoreProvider } from "./lib/store/StoreProvider";
@@ -25,6 +23,7 @@ const CalendarPage = lazy(() => import("./features/calendar/CalendarPage").then(
 const ProductivityPage = lazy(() => import("./features/productivity/ProductivityPage").then((m) => ({ default: m.ProductivityPage })));
 const NotificationsPage = lazy(() => import("./features/notify/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
 const BriefingPage = lazy(() => import("./features/briefing/BriefingPage").then((m) => ({ default: m.BriefingPage })));
+const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const AiPage = lazy(() => import("./features/ai/AiPage").then((m) => ({ default: m.AiPage })));
 const NewsPage = lazy(() => import("./features/news/NewsPage").then((m) => ({ default: m.NewsPage })));
 const HealthPage = lazy(() => import("./features/health/HealthPage").then((m) => ({ default: m.HealthPage })));
@@ -56,9 +55,14 @@ const routes: RouteObject[] = [
   {
     path: "/",
     element: <AppShell />,
+    errorElement: <RouteError />,
     children: [
+      {
+        // Errors in one screen show inside the app, with navigation still working.
+        errorElement: <RouteError />,
+        children: [
       { index: true, element: <HomePage /> },
-      { path: "settings", element: <SettingsPage /> },
+      { path: "settings", element: page(<SettingsPage />) },
       { path: "account", element: page(<AccountPage />) },
       { path: "academics", element: page(<AcademicsPage />) },
       { path: "academics/import", element: page(<ImportPage />) },
@@ -81,11 +85,9 @@ const routes: RouteObject[] = [
           </Suspense>
         ),
       },
-      ...SECTIONS.filter((s) => !["home", "settings", "academics", "schedule", "assignments", "email", "health", "news", "calendar", "productivity", "ai"].includes(s.id)).map((s) => ({
-        path: s.path.slice(1),
-        element: <SectionPage section={s} />,
-      })),
       { path: "*", element: <NotFound /> },
+        ],
+      },
     ],
   },
 ];

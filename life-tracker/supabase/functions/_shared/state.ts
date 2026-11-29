@@ -27,5 +27,5 @@ export async function verifyState(secret: string, state: string, now = Date.now(
   for (let i = 0; i < sig.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
   if (diff !== 0) return null;
   if (!/^\d+$/.test(exp) || Number(exp) * 1000 < now) return null;
-  return /^[0-9a-f-]{36}(~(classroom|gmail))?$/i.test(userId) ? userId : null;
+  return /^[0-9a-f-]{36}(~(classroom|gmail|calendar))?$/i.test(userId) ? userId : null;
 }

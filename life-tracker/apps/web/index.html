@@ -13,17 +13,8 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="./icons/icon-32.png" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <script>
-      // Apply the saved theme before first paint to avoid a flash.
-      (function () {
-        var t = "system";
-        try { t = JSON.parse(localStorage.getItem("lt.prefs") || "{}").theme || "system"; } catch (e) {}
-        var host = document.documentElement.getAttribute("data-theme");
-        var sys = host === "dark" || host === "light" ? host === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-        var dark = t === "dark" || (t === "system" && sys);
-        document.documentElement.classList.toggle("dark", dark);
-      })();
-    </script>
+    <!-- Applies the saved light/dark theme before first paint (a file, so the security policy needs no inline scripts). -->
+    <script src="./theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

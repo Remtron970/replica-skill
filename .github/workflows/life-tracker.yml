@@ -1,0 +1,58 @@
+# Life Tracker: runs every test suite on each push and pull request that touches the app.
+name: Life Tracker
+
+on:
+  push:
+    paths: ["life-tracker/**", ".github/workflows/life-tracker.yml"]
+  pull_request:
+    paths: ["life-tracker/**", ".github/workflows/life-tracker.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: life-tracker/apps/web
+
+jobs:
+  checks:
+    name: Types, unit tests, build, size budget, secrets scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: life-tracker/apps/web/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: ./node_modules/.bin/tsc -p ../../supabase/functions
+      - run: npx vitest run
+      - run: TZ=America/Denver npx vitest run src/features
+      - run: npm run build
+      - run: npm run budget
+      - run: node scripts/secrets-scan.mjs dist
+
+  database:
+    name: Database privacy rules (PostgreSQL)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ../../supabase/tests/run_local.sh | tee db.log && ! grep -E "ERROR|FAIL" db.log
+
+  end-to-end:
+    name: End-to-end + accessibility (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: life-tracker/apps/web/package-lock.json
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run smoke

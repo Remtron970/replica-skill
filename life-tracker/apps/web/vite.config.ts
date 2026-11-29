@@ -50,6 +50,21 @@ export default defineConfig(({ mode }) => ({
     }),
   ],
   server: { host: true, port: 5173 },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries in their own files: they change rarely, so browsers keep them cached across app updates.
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 3 },
+            { name: "router", test: /node_modules[\\/](react-router|react-router-dom|@remix-run)[\\/]/, priority: 2 },
+            { name: "motion", test: /node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/, priority: 2 },
+            { name: "supabase", test: /node_modules[\\/]@supabase[\\/]/, priority: 2 },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],

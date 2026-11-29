@@ -21,9 +21,11 @@ and desktop browsers.
 | 9. Calendar & productivity | ✅ Complete — Google Calendar waiting for setup; everything else works now |
 | 10. AI assistant | ✅ Complete — waiting for the Anthropic key and `ai-chat` deploy |
 | 11. Smart automation | ✅ Complete — in-app alerts work now; phone notifications waiting for keys + cron |
-| 12 | Not started |
+| 12. Final testing & deployment | ✅ Complete — ready to deploy (see the install guide) |
 
 ## Documentation
+- **[Install guide](docs/INSTALL.md) — start here: hosting, iPhone install, and every optional connection in order**
+- [Security & privacy review](docs/SECURITY.md)
 - [Architecture](docs/ARCHITECTURE.md) — stack, system design, security, offline, AI
 - [Integrations](docs/INTEGRATIONS.md) — every data source, what works and what can't
 - [Database](docs/DATABASE.md) — tables and data lifecycle
@@ -45,4 +47,9 @@ npm test           # unit tests (incl. color-contrast guard)
 npm run smoke      # end-to-end + accessibility + simulated cloud-sync checks
 ../../supabase/tests/run_local.sh   # database privacy-rule tests (needs PostgreSQL)
 npx tsc -p ../../supabase/functions # type-check the server functions
+npm run budget     # first-screen JavaScript size budget (after a build)
+npm run perf       # load time on a throttled phone (after a build)
+node scripts/secrets-scan.mjs dist   # make sure no secret ended up in the app
 ```
+
+Every push runs all of these on GitHub Actions (`.github/workflows/life-tracker.yml`).

@@ -16,7 +16,7 @@ const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const SHOTS = process.env.SHOTS;
 const PORT = 4173;
 const URL = `http://localhost:${PORT}/`;
-const ROUTES = ["", "academics", "schedule", "assignments", "email", "health", "news", "calendar", "productivity", "ai", "settings", "account", "design"];
+const ROUTES = ["", "academics", "schedule", "assignments", "email", "health", "news", "calendar", "productivity", "ai", "notifications", "briefing", "settings", "account", "design"];
 const CLOUD_PORT = 4175;
 
 let failures = 0;
@@ -799,10 +799,7 @@ try {
     await p.waitForTimeout(35_000);
     // 11:59 PM is inside the default quiet hours (10 PM–7 AM): it goes quietly to the notification list.
     ok(!(await p.getByText("Due tomorrow: Lab report").first().isVisible().catch(() => false)), "quiet hours: no pop-up at 11:59 PM");
-    // The test clock jumped ~15 hours while the pop-up was animating, which freezes page transitions in the
-    // test browser (real devices' animation clocks never jump); reload to show the list.
     await p.goto(`${URL}#/notifications`);
-    await p.reload();
     await p.getByRole("heading", { name: "Notifications", level: 1 }).waitFor({ timeout: 8000 });
     await settle(p, 500);
     const nl = await p.locator("main").innerText();
@@ -1031,7 +1028,9 @@ try {
     ok(await m.getByText("Starts today at 2:20 PM").first().isVisible(), "event reminder pops up at its time while the app is open");
     ok((await m.getByRole("link", { name: /Notifications\s*, 1 unread/ }).count()) >= 1, "unread count shows on the bell");
     await m.goto(`${URL}#/notifications`);
-    await m.reload(); // see the note in the schedule walkthrough about the jumped test clock
+    // This walkthrough moves the test browser's clock by hand, which freezes fade-in animations
+    // in the test browser only; reloading shows the screen in its final state.
+    await m.reload();
     await m.getByRole("heading", { name: "Notifications", level: 1 }).waitFor({ timeout: 8000 });
     await settle(m, 400);
     ok((await m.locator("main").innerText()).includes("Study group"), "notification list shows it");
@@ -1119,6 +1118,48 @@ try {
     ok(home.includes("Winter Storm Warning") && home.includes("Weather warning"), "Home: weather warning at the top of Important");
     ok(/Grand Junction: \d+°/.test(home), "Home: briefing starts with the weather");
     await ctx.close();
+  }
+
+  console.log("\nSecurity policy, errors and unknown pages");
+  {
+    // Serve the app with the production Content-Security-Policy (public/_headers) and record any violation.
+    const csp = readFileSync(new globalThis.URL("../public/_headers", import.meta.url), "utf8").match(/Content-Security-Policy: (.+)/)[1];
+    const ctx = await browser.newContext({ ...devices["iPhone 15"] });
+    await ctx.route(`${URL}`, async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, headers: { ...res.headers(), "content-security-policy": csp } });
+    });
+    await ctx.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener("securitypolicyviolation", (e) => window.__cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`));
+    });
+    const m = await ctx.newPage();
+    await m.goto(URL);
+    await settle(m, 800);
+    ok((await m.evaluate(() => document.documentElement.outerHTML.length)) > 0 && (await m.getByRole("region", { name: "Greeting" }).isVisible()), "app runs under the production security policy");
+    for (const r of ROUTES) {
+      await m.goto(`${URL}#/${r}`);
+      await settle(m, 350);
+    }
+    const v = await m.evaluate(() => window.__cspViolations);
+    ok(v.length === 0, `no security-policy violations on any screen${v.length ? ": " + [...new Set(v)].join(", ") : ""}`);
+    await m.goto(`${URL}#/no-such-page`);
+    await settle(m, 300);
+    const nf = await m.getByRole("heading", { name: "Page not found" }).waitFor({ timeout: 6000 }).then(() => true, () => false);
+    ok(nf, "unknown address shows Page not found");
+    await ctx.close();
+
+    // A screen whose file can't be loaded (e.g. an old copy open after an update) shows a helpful message.
+    const c2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await c2.route(/\/assets\/NotificationsPage-[^/]+\.js$/, (route) => route.abort());
+    const e = await c2.newPage();
+    await e.goto(`${URL}#/notifications`);
+    await settle(e, 800);
+    ok(await e.getByText("Life Tracker was updated").isVisible(), "a screen that fails to load shows 'Life Tracker was updated' with Reload");
+    ok(await e.getByRole("navigation", { name: "Sections" }).isVisible(), "navigation still works when one screen fails");
+    const va = await axe(e);
+    ok(va.length === 0, `error screen passes axe${va.length ? ": " + va.map((x) => `${x.id} (${x.nodes.length})`).join(", ") : ""}`);
+    await c2.close();
   }
 
   console.log("\nAccount (cloud sync not configured)");

@@ -308,3 +308,17 @@ describe("runSchoolSync (end to end with fakes)", () => {
     expect(tables.sync_runs[0]).toMatchObject({ status: "error" });
   });
 });
+
+describe("Google sign-in state works for every Google service", () => {
+  it("classroom, gmail and calendar all round-trip; unknown services and tampering fail", async () => {
+    const { signState, verifyState } = await import("../../../../supabase/functions/_shared/state.ts");
+    const uid = "8b0f7a52-0000-4000-8000-000000000001";
+    for (const svc of ["classroom", "gmail", "calendar"]) {
+      expect(await verifyState("k", await signState("k", `${uid}~${svc}`))).toBe(`${uid}~${svc}`);
+    }
+    expect(await verifyState("k", await signState("k", `${uid}~admin`))).toBeNull();
+    const s = await signState("k", `${uid}~gmail`);
+    expect(await verifyState("other-key", s)).toBeNull();
+    expect(await verifyState("k", s, Date.now() + 11 * 60_000)).toBeNull(); // expired
+  });
+});
