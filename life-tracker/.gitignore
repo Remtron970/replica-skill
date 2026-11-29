@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+.env*
+!.env.example
+dist-cloud/
+!.env.cloudtest
+!.env.preview
+dist-preview/
